@@ -1,0 +1,8 @@
+namespace Anatomy.EditorTools
+{
+    public static class AnatomyReleaseValidation
+    {
+        public static bool Tick(AnatomyViewer viewer) => !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("ANATOMY_JOINT_REVIEW"))?AnatomyJointReview.Tick(viewer): !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("ANATOMY_RETIRED_MOTION_EVIDENCE"))?AnatomyRetiredMotionValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_COLD_INPUT_VALIDATE")=="1"?AnatomyColdInputValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_COLD_NAV_VALIDATE")=="1"?AnatomyColdNavigationValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_ADULT_QUALITY_AUDIT")=="1"?AnatomyAdultQualityAudit.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_INITIAL_SELECTION_VALIDATE")=="1"?AnatomyTopicNavigationValidation.TickInitialSelection(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_TOPIC_NAV_VALIDATE")=="1"?AnatomyTopicNavigationValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_MOVEMENT_BODY_VALIDATE")=="1"?AnatomyMovementBodyValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_MOVEMENT_VALIDATE")=="1"?AnatomyMovementValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_PERF_VALIDATE")=="1"?AnatomyPerformanceValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_EXACT_VALIDATE")=="1"?AnatomyExactValidation.Tick(viewer): System.Environment.GetEnvironmentVariable("ANATOMY_PRESENTATION_REVIEW") == "1"
+            ? AnatomyPresentationCapture.Tick(viewer) : AnatomyRegionValidation.Tick(viewer);
+    }
+}

@@ -1,0 +1,144 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using Anatomy;
+[InitializeOnLoad]
+public static class HormonePlayCheck
+{
+    const string Key = "CubeTest.Hormone";
+    static double deadline;
+    static int step, cue, lesson, frames;
+    static string path;
+    static HormonePlayCheck()
+    {
+        if (SessionState.GetBool(Key,false))
+        {
+            deadline = EditorApplication.timeSinceStartup + 540;
+            path=Environment.GetEnvironmentVariable("CUBE_AUDIT_DIR");
+            EditorApplication.update += Check;
+        }
+    }
+    public static void Run()
+    {
+        ServerBuild.VerifyCubeAtlas();
+        EditorSceneManager.OpenScene("Assets/Anatomy/AnatomyCube.unity");
+        SessionState.SetBool(Key,true);
+        EditorApplication.EnterPlaymode();
+    }
+    static void Capture(AnatomyCubeMenu menu)
+    {
+        var t=menu.transform;
+        var pos=t.position;var rot=t.rotation;var scale=t.localScale;
+        bool active=menu.gameObject.activeSelf;
+        menu.gameObject.SetActive(true);
+        t.SetPositionAndRotation(new Vector3(30,10,0),Quaternion.identity);
+        t.localScale=Vector3.one;
+        typeof(AnatomyCubeMenu).GetMethod("Refresh",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(menu,null);
+        var cam=new GameObject("Hormone page").AddComponent<Camera>();
+        cam.transform.position=t.TransformPoint(0,(.94f-menu.GlassHeight)/2,-.95f);
+        cam.transform.rotation=t.rotation;
+        cam.clearFlags=CameraClearFlags.SolidColor;
+        cam.backgroundColor=new Color(.025f,.055f,.1f);
+        cam.fieldOfView=51;cam.nearClipPlane=.1f;
+        var rt=new RenderTexture(860,1800,24);
+        cam.targetTexture=rt;cam.Render();
+        var prev=RenderTexture.active;RenderTexture.active=rt;
+        var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+        tex.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);tex.Apply();
+        File.WriteAllBytes(path+"/menu.png",tex.EncodeToPNG());
+        RenderTexture.active=prev;cam.targetTexture=null;rt.Release();
+        UnityEngine.Object.Destroy(cam.gameObject);UnityEngine.Object.Destroy(tex);UnityEngine.Object.Destroy(rt);
+        t.SetPositionAndRotation(pos,rot);t.localScale=scale;menu.gameObject.SetActive(active);
+    }
+    static void Check()
+    {
+        try {
+            if (EditorApplication.timeSinceStartup > deadline) throw new Exception($"timeout phase {step} lesson {lesson} cue {cue}");
+            if (!EditorApplication.isPlaying || EditorApplication.isCompiling || frames>Time.frameCount) return;
+            var cube = UnityEngine.Object.FindAnyObjectByType<AnatomyCubeSection>();
+            if (cube==null || !cube.Ready || !cube.IndexReady) return;
+            T Get<T>(string field) => (T)typeof(AnatomyCubeSection).GetField(field,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(cube);
+            if(!Get<bool>("m_HormoneReady") || Get<bool>("m_IntroHold"))return;
+            var menu=Get<AnatomyCubeMenu>("m_HandMenu");
+            void Press(string title) {
+                var b=menu.Buttons.FirstOrDefault(b=>(b.Page<0 || b.Page==menu.CurrentPage) && b.Text==title);
+                if (b==null) throw new Exception("button not found "+title+" on "+menu.CurrentPage);
+                b.Click();
+            }
+            const int page=AnatomyCubeSection.HandHormones;
+            var ids=cube.Scenarios.Where(s=>s.Category=="hormones").ToArray();
+            if(step==0){
+                Press("HORMONES");
+                if(menu.CurrentPage!=page||ids.Length!=12||cube.Scenarios.Count!=67)throw new Exception("menu count");
+                var items=menu.Buttons.Where(b=>b.Page==page || b.Page<0).ToArray();
+                foreach(var b in items)foreach(var c in items)
+                    if(c!=b && b.Rect.Overlaps(c.Rect))throw new Exception($"overlap {b.Text} {c.Text}");
+                Debug.Log($"PASS Hormones tab {items.Length} buttons, {ids.Length} lessons, height {menu.PageHeight[page]}");
+                File.WriteAllText(path+"/samples.csv","lesson,step,triangles,context_triangles,draws,budget,dropped\n");
+                step=1;
+            }else if(step==1){
+                Press(ids[lesson].Name=="PTH"?"PARATHYROID":ids[lesson].Name=="EPO"?"ERYTHROPOIETIN":ids[lesson].Name);
+                if(!cube.StoryActive || cube.Story.Current.Id!=ids[lesson].Id)throw new Exception("wrong lesson");
+                cube.TogglePlay();
+                frames=Time.frameCount+4;step=2;
+            }else if(step==2){
+                if(Get<int>("m_StoryBuilt")<Get<System.Collections.IList>("m_StoryChunks").Count||Get<bool>("m_VoiceLoading"))return;
+                var clips=Get<AudioClip[]>("m_Clips");
+                if(clips==null || clips.Count(x=>x!=null)!=5)throw new Exception("clips "+ids[lesson].Id);
+                Press("STEP "+(cue+1));
+                if(cube.Story.StepAt(cube.Story.Clock)!=cue)throw new Exception("seek");
+                cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
+                frames=Time.frameCount+12; step=3;
+            }else if(step==3){
+                if(lesson==0 && cue==1)Capture(menu);
+                if(cube.StoryMidTier)throw new Exception("lower tier");
+                string line=$"{ids[lesson].Id},{cue+1},{cube.SubmittedTriangles},{cube.ContextTriangles},{cube.Draws},{cube.TriangleBudget},{cube.StoryDropped}";
+                File.AppendAllText(path+"/samples.csv",line+"\n");
+                if(cube.SubmittedTriangles<1)throw new Exception("zero triangles "+line);
+                if(++cue<5)step=2;
+                else{
+                    Press("REPLAY");Press("STOP");
+                    if(cube.StoryActive)throw new Exception("stop");
+                    Debug.Log($"PASS {ids[lesson].Id} audio and 5 organ jumps");
+                    cue=0; step=++lesson==ids.Length ? 4 : 1;
+                }
+            }else if(step==4){
+                Press("VASOPRESSIN"); Press("RELATED");
+                if(menu.CurrentPage!=AnatomyCubeSection.HandCellular || cube.StoryActive)throw new Exception("handoff");
+                step++;
+            }else if(step==5){
+                if(!cube.CellularActive)return;
+                if(cube.CellFilmId!="aquaporin-2-pore")throw new Exception("film");
+                Press("HORMONES");
+                if(cube.CellularActive||menu.CurrentPage!=page)throw new Exception("return");
+                Debug.Log("PASS Aquaporin handoff and return");
+                Press("CELLULAR"); step++;
+            }else if(step==6){
+                if(!cube.CellMapReady)return;
+                var heart=cube.CellSites.Single(s=>s.Key=="heart");
+                if(cube.CellSites.Count!=8 || cube.CellSites.Sum(s=>s.Films.Count)!=26 || heart.MeshName!="body-map/left-ventricle")throw new Exception("incomplete body map");
+                var meshes=Get<System.Collections.IList>("m_CellMapMeshes");
+                foreach(object mm in meshes)if((Mesh)mm.GetType().GetField("Mesh").GetValue(mm)==null)throw new Exception("unloaded mesh "+mm.GetType().GetField("Name").GetValue(mm));
+                Debug.Log($"PASS body map {meshes.Count} meshes, 8 sites and 26 films");
+                cube.CellMapPlay(heart.Films.Single());
+                step++;
+            }else if(step==7){
+                if(!cube.CellularActive)return;
+                if(cube.CellFilmId!="cardiac-excitation-contraction")throw new Exception("heart film");
+                Debug.Log("PASS heart film from map");
+                Finish(0);
+            }
+            frames=Math.Max(frames,Time.frameCount+1);
+        }catch(Exception e){Debug.LogException(e);Finish(1);}
+    }
+    static void Finish(int code)
+    {
+        EditorApplication.update -= Check;
+        SessionState.EraseBool(Key);
+        EditorApplication.Exit(code);
+    }
+}

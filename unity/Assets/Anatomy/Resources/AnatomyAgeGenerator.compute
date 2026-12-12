@@ -1,0 +1,43 @@
+#pragma kernel Initialize
+#pragma kernel Square
+StructuredBuffer<float4> _Coefficients;
+float4 _Weights[9];
+int _Size, _ManualSampling;
+float _InitialScale;
+Texture3D<float4> _Input;
+SamplerState sampler_LinearClamp;
+RWTexture3D<float4> _Output;
+[numthreads(4,4,4)]
+void Initialize(uint3 p:SV_DispatchThreadID)
+{
+    if(any(p>=uint3(_Size,_Size,_Size)))return;
+    uint count=_Size*_Size*_Size,index=p.x+_Size*(p.y+_Size*p.z);
+    float3 velocity=0;
+    [unroll]for(int i=0;i<9;i++)velocity+=_Coefficients[i*count+index].xyz*_Weights[i].x;
+    _Output[p]=float4(velocity*_InitialScale,0);
+}
+
+float3 ReadFlow(float3 q)
+{
+    if(_ManualSampling==0)
+    {
+        float3 uv=(q*.5+.5)*((_Size-1.0)/_Size)+.5/_Size;
+        return _Input.SampleLevel(sampler_LinearClamp,uv,0).xyz;
+    }
+    float3 p=clamp((q+1)*((_Size-1.0)*.5),0,_Size-1);
+    int3 lo=(int3)floor(p);int3 hi=min(lo+1,_Size-1);float3 f=p-lo;
+    float3 a=lerp(lerp(_Input.Load(int4(lo.x,lo.y,lo.z,0)).xyz,_Input.Load(int4(hi.x,lo.y,lo.z,0)).xyz,f.x),
+                  lerp(_Input.Load(int4(lo.x,hi.y,lo.z,0)).xyz,_Input.Load(int4(hi.x,hi.y,lo.z,0)).xyz,f.x),f.y);
+    float3 b=lerp(lerp(_Input.Load(int4(lo.x,lo.y,hi.z,0)).xyz,_Input.Load(int4(hi.x,lo.y,hi.z,0)).xyz,f.x),
+                  lerp(_Input.Load(int4(lo.x,hi.y,hi.z,0)).xyz,_Input.Load(int4(hi.x,hi.y,hi.z,0)).xyz,f.x),f.y);
+    return lerp(a,b,f.z);
+}
+
+[numthreads(4,4,4)]
+void Square(uint3 p:SV_DispatchThreadID)
+{
+    if(any(p>=uint3(_Size,_Size,_Size)))return;
+    float3 flow=_Input.Load(int4(p,0)).xyz;
+    float3 q=(float3(p)/(_Size-1))*2-1+flow;
+    _Output[p]=float4(flow+ReadFlow(q),0);
+}

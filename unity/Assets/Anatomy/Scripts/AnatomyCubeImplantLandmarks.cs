@@ -1,0 +1,100 @@
+using UnityEngine;
+
+namespace Anatomy
+{
+    /// <summary>Implant anchors measured from the atlas's meshes (DataPipeline/cube/implant_landmarks.py). Body space,
+    /// metres; regenerate if the chunks change.</summary>
+    internal static class ImplantLandmarks
+    {
+        public static readonly Vector3 HipHead = new Vector3(0.0834f, 0.8607f, -0.0049f);
+        public const float HipHeadR = 0.0236f;
+        public static readonly Vector3 HipCupOpen = new Vector3(0.8070f, -0.4551f, 0.3765f);
+        public static readonly Vector3[] HipCanal = { new Vector3(0.1043f, 0.7889f, -0.0201f), new Vector3(0.1058f, 0.7583f, -0.0100f), new Vector3(0.1025f, 0.7203f, -0.0053f), new Vector3(0.0933f, 0.6787f, -0.0100f), new Vector3(0.0975f, 0.6406f, -0.0078f) };
+        public static readonly Vector3 HipNeckBase = new Vector3(0.1043f, 0.8139f, -0.0201f);
+        public static readonly Vector3 EntryT9R = new Vector3(0.0137f, 1.2347f, -0.0768f);
+        public static readonly Vector3 ScrewTipT9R = new Vector3(0.0081f, 1.2422f, -0.0379f);
+        public static readonly Vector3 EntryT9L = new Vector3(-0.0138f, 1.2347f, -0.0768f);
+        public static readonly Vector3 ScrewTipT9L = new Vector3(-0.0082f, 1.2422f, -0.0379f);
+        public static readonly Vector3 BodyT9 = new Vector3(-0.0000f, 1.2359f, -0.0391f);
+        public static readonly Vector3 EntryT10R = new Vector3(0.0164f, 1.2017f, -0.0700f);
+        public static readonly Vector3 ScrewTipT10R = new Vector3(0.0115f, 1.2099f, -0.0312f);
+        public static readonly Vector3 EntryT10L = new Vector3(-0.0160f, 1.2018f, -0.0699f);
+        public static readonly Vector3 ScrewTipT10L = new Vector3(-0.0111f, 1.2100f, -0.0311f);
+        public static readonly Vector3 BodyT10 = new Vector3(0.0002f, 1.2097f, -0.0324f);
+        public static readonly Vector3 EntryT11R = new Vector3(0.0149f, 1.1714f, -0.0560f);
+        public static readonly Vector3 ScrewTipT11R = new Vector3(0.0112f, 1.1812f, -0.0226f);
+        public static readonly Vector3 EntryT11L = new Vector3(-0.0149f, 1.1714f, -0.0560f);
+        public static readonly Vector3 ScrewTipT11L = new Vector3(-0.0112f, 1.1812f, -0.0226f);
+        public static readonly Vector3 BodyT11 = new Vector3(-0.0000f, 1.1785f, -0.0245f);
+        public static readonly Vector3 EntryT12R = new Vector3(0.0148f, 1.1394f, -0.0470f);
+        public static readonly Vector3 ScrewTipT12R = new Vector3(0.0111f, 1.1480f, -0.0133f);
+        public static readonly Vector3 EntryT12L = new Vector3(-0.0148f, 1.1394f, -0.0470f);
+        public static readonly Vector3 ScrewTipT12L = new Vector3(-0.0111f, 1.1480f, -0.0133f);
+        public static readonly Vector3 BodyT12 = new Vector3(0.0000f, 1.1452f, -0.0163f);
+        public static readonly Vector3 EntryL1R = new Vector3(0.0157f, 1.1067f, -0.0378f);
+        public static readonly Vector3 ScrewTipL1R = new Vector3(0.0096f, 1.1131f, -0.0039f);
+        public static readonly Vector3 EntryL1L = new Vector3(-0.0157f, 1.1067f, -0.0378f);
+        public static readonly Vector3 ScrewTipL1L = new Vector3(-0.0096f, 1.1131f, -0.0039f);
+        public static readonly Vector3 BodyL1 = new Vector3(0.0000f, 1.1127f, -0.0060f);
+        public static readonly Vector3 EntryL4R = new Vector3(0.0191f, 1.0182f, -0.0348f);
+        public static readonly Vector3 ScrewTipL4R = new Vector3(0.0087f, 1.0164f, 0.0038f);
+        public static readonly Vector3 EntryL4L = new Vector3(-0.0191f, 1.0182f, -0.0348f);
+        public static readonly Vector3 ScrewTipL4L = new Vector3(-0.0087f, 1.0164f, 0.0038f);
+        public static readonly Vector3 BodyL4 = new Vector3(-0.0000f, 1.0149f, -0.0066f);
+        public static readonly Vector3 EntryL5R = new Vector3(0.0249f, 0.9887f, -0.0384f);
+        public static readonly Vector3 ScrewTipL5R = new Vector3(0.0099f, 0.9843f, -0.0015f);
+        public static readonly Vector3 EntryL5L = new Vector3(-0.0249f, 0.9887f, -0.0384f);
+        public static readonly Vector3 ScrewTipL5L = new Vector3(-0.0099f, 0.9843f, -0.0015f);
+        public static readonly Vector3 BodyL5 = new Vector3(0.0000f, 0.9793f, -0.0099f);
+        public static readonly Vector3 ToothCrown = new Vector3(-0.0221f, 1.5287f, 0.0580f);
+        public static readonly Vector3 ToothRoot = new Vector3(-0.0245f, 1.5175f, 0.0545f);
+        public const float ToothCervical = 1.5250f;
+        public static readonly Vector3 SubclavianLat = new Vector3(-0.0915f, 1.4021f, 0.0023f);
+        public static readonly Vector3 SubclavianMed = new Vector3(-0.0260f, 1.4136f, 0.0205f);
+        public static readonly Vector3 BrachioL = new Vector3(-0.0271f, 1.4105f, 0.0216f);
+        public static readonly Vector3 BrachioR = new Vector3(0.0192f, 1.3772f, 0.0284f);
+        public static readonly Vector3 SvcTop = new Vector3(0.0083f, 1.3739f, 0.0219f);
+        public static readonly Vector3 SvcBottom = new Vector3(0.0269f, 1.3414f, 0.0127f);
+        public static readonly Vector3 RaCentre = new Vector3(0.0167f, 1.2974f, 0.0217f);
+        public static readonly Vector3 RaAppendage = new Vector3(-0.0002f, 1.3202f, 0.0539f);
+        public static readonly Vector3 RvApex = new Vector3(-0.0498f, 1.2493f, 0.0580f);
+        public static readonly Vector3 Tricuspid = new Vector3(-0.0068f, 1.2891f, 0.0319f);
+        public static readonly Vector3 LvApex = new Vector3(-0.0692f, 1.2485f, 0.0611f);
+        public static readonly Vector3 AortaFront = new Vector3(-0.0025f, 1.3573f, 0.0390f);
+        public static readonly Vector3 LinkDir = new Vector3(-0.4212f, 0.9010f, -0.1037f);
+        public static readonly Vector3 LinkSkullOut = new Vector3(-0.0390f, 1.6934f, -0.0146f);
+        public static readonly Vector3 LinkSkullIn = new Vector3(-0.0371f, 1.6895f, -0.0141f);
+        public static readonly Vector3 LinkCortex = new Vector3(-0.0345f, 1.6839f, -0.0135f);
+        public static readonly Vector3 Mcp = new Vector3(0.0000f, 1.6162f, -0.0038f);
+        public static readonly Vector3 StnR = new Vector3(0.0120f, 1.6122f, -0.0058f);
+        public static readonly Vector3 DbsDirR = new Vector3(0.1294f, 0.8660f, 0.4830f);
+        public static readonly Vector3 DbsBurrR = new Vector3(0.0237f, 1.6902f, 0.0377f);
+        public static readonly Vector3 DbsBurrInR = new Vector3(0.0229f, 1.6853f, 0.0349f);
+        public static readonly Vector3 StnL = new Vector3(-0.0120f, 1.6122f, -0.0058f);
+        public static readonly Vector3 DbsDirL = new Vector3(-0.1294f, 0.8660f, 0.4830f);
+        public static readonly Vector3 DbsBurrL = new Vector3(-0.0237f, 1.6902f, 0.0377f);
+        public static readonly Vector3 DbsBurrInL = new Vector3(-0.0229f, 1.6853f, 0.0349f);
+        public static readonly Vector3[] TibiaLine = { new Vector3(0.0755f, 0.3902f, -0.0244f), new Vector3(0.0802f, 0.3544f, -0.0187f), new Vector3(0.0822f, 0.3185f, -0.0189f), new Vector3(0.0815f, 0.2829f, -0.0199f), new Vector3(0.0812f, 0.2471f, -0.0212f), new Vector3(0.0794f, 0.2112f, -0.0262f), new Vector3(0.0783f, 0.1754f, -0.0298f), new Vector3(0.0768f, 0.1397f, -0.0324f), new Vector3(0.0737f, 0.1039f, -0.0380f) };
+        public static readonly Vector3 TibiaFracture = new Vector3(0.0804f, 0.2363f, -0.0230f);
+        public const float TibiaR = 0.0116f;
+        public static readonly Vector3[] TibiaFace = { new Vector3(0.0818f, 0.3086f, -0.0033f), new Vector3(0.0823f, 0.2734f, -0.0052f), new Vector3(0.0800f, 0.2378f, -0.0100f), new Vector3(0.0786f, 0.2007f, -0.0143f), new Vector3(0.0750f, 0.1637f, -0.0179f) };
+        public static readonly Vector3 TibiaPlateau = new Vector3(0.0792f, 0.4331f, -0.0281f);
+        public static readonly Vector3 TibiaPlateauSize = new Vector3(0.0760f, 0.0120f, 0.0542f);
+        public static readonly Vector3 TibiaNailEntry = new Vector3(0.0792f, 0.4291f, -0.0096f);
+        public static readonly Vector3 FemurCondyles = new Vector3(0.0778f, 0.4444f, -0.0322f);
+        public const float FemurLow = 0.4299f;
+        public static readonly Vector3 FemurCondyleSize = new Vector3(0.0825f, 0.0299f, 0.0630f);
+        public static readonly Vector3 Patella = new Vector3(0.0860f, 0.4424f, 0.0071f);
+        public static readonly Vector3 PatellaBack = new Vector3(0.0860f, 0.4424f, -0.0002f);
+        public static readonly Vector3 DiscC = new Vector3(0.0000f, 0.9976f, -0.0070f);
+        public static readonly Vector3 DiscN = new Vector3(0.0000f, 0.9744f, 0.2249f);
+        public static readonly Vector3 DiscMajor = new Vector3(1.0000f, 0.0000f, -0.0000f);
+        public static readonly Vector3 DiscSize = new Vector3(0.0507f, 0.0386f, 0.0143f);
+        public static readonly Vector3[] CoronaryLine = { new Vector3(-0.0251f, 1.3315f, 0.0200f), new Vector3(-0.0278f, 1.3304f, 0.0208f), new Vector3(-0.0302f, 1.3292f, 0.0220f), new Vector3(-0.0326f, 1.3276f, 0.0229f), new Vector3(-0.0348f, 1.3260f, 0.0240f), new Vector3(-0.0368f, 1.3244f, 0.0256f), new Vector3(-0.0391f, 1.3230f, 0.0268f), new Vector3(-0.0413f, 1.3217f, 0.0282f), new Vector3(-0.0436f, 1.3207f, 0.0298f), new Vector3(-0.0455f, 1.3194f, 0.0317f), new Vector3(-0.0475f, 1.3183f, 0.0336f), new Vector3(-0.0488f, 1.3169f, 0.0359f), new Vector3(-0.0500f, 1.3153f, 0.0381f), new Vector3(-0.0510f, 1.3142f, 0.0407f), new Vector3(-0.0519f, 1.3129f, 0.0431f), new Vector3(-0.0527f, 1.3114f, 0.0456f), new Vector3(-0.0533f, 1.3097f, 0.0480f), new Vector3(-0.0537f, 1.3078f, 0.0503f), new Vector3(-0.0542f, 1.3057f, 0.0524f), new Vector3(-0.0544f, 1.3036f, 0.0544f) };
+        public const float CoronaryR = 0.0023f;
+        public static readonly Vector3 LensC = new Vector3(0.0312f, 1.5913f, 0.0714f);
+        public static readonly Vector3 LensAxis = new Vector3(0.0593f, 0.0835f, 0.9947f);
+        public const float LensDiam = 0.0103f;
+        public const float LensThick = 0.0047f;
+    }
+}

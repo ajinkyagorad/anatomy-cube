@@ -1,0 +1,21 @@
+# Explicitly stage only reviewed new files. Tracked edits are unaffected.
+*
+!*/
+!.gitignore
+!README.md
+!docs/*.md
+!tools/*.py
+!tools/atlas_review/*.cs
+!unity/Assets/Anatomy/**/*.cs
+!unity/Assets/Anatomy/**/*.hlsl
+!unity/Assets/Anatomy/**/*.shader
+!unity/Assets/Anatomy/**/*.compute
+!unity/Assets/ServerBuild/Editor/*.cs
+**/StreamingAssets/
+**/Library/
+**/Logs/
+**/Temp/
+**/obj/
+**/node_modules/
+**/.venv/
+**/venv/
