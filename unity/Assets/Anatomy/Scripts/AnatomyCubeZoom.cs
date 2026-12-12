@@ -308,9 +308,9 @@ namespace Anatomy
             if (!same)
             {
                 bf.Clear(); bf.Valid = true; bf.Run = m_StoryIdSet; bf.C = c; bf.H = h;
-                for (int s = 0; s < m_Systems.Count; s++)
+                for (int s = 0; s < StorySystemCount; s++)
                 {
-                    var sd = m_Systems[s]; if (sd.ChunkIds == null) continue;
+                    var sd = StoryDetail(s); if (sd.ChunkIds == null) continue;
                     for (int i = 0; i < sd.Chunks.Length; i++)
                     {
                         ref var ch = ref sd.Chunks[i];
@@ -322,7 +322,7 @@ namespace Anatomy
             for (int n = 0; n < 6 && bf.Built < bf.Chunks.Count; n++, bf.Built++)
             {
                 var (s, i) = bf.Chunks[bf.Built];
-                var mesh = BuildFilteredMesh(m_Systems[s].Bytes, in m_Systems[s].Chunks[i], m_StoryIdSet, out int tris);
+                var mesh = BuildFilteredMesh(StoryDetail(s).Bytes, in StoryDetail(s).Chunks[i], m_StoryIdSet, out int tris);
                 if (mesh != null) { bf.Meshes.Add((s, i, mesh, tris)); bf.Tris += tris; }
             }
             return bf.Ready;
@@ -334,7 +334,7 @@ namespace Anatomy
             var body = BodyT.localToWorldMatrix; int tris = 0;
             foreach (var (s, i, mesh, t) in bf.Meshes)
             {
-                var m = M * body * ChunkMatrix(in m_Systems[s].Chunks[i]);
+                var m = M * body * ChunkMatrix(in StoryDetail(s).Chunks[i]);
                 Graphics.RenderMesh(new RenderParams(m_Systems[s].Sub) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer, matProps = props }, mesh, 0, m);
                 tris += t;
                 if (StorySeeThrough && m_Systems[s].SubGhost != null)

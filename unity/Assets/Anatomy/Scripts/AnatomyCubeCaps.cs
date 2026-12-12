@@ -40,6 +40,7 @@ namespace Anatomy
         Task<CapResult> m_CapTask;
         Matrix4x4 m_CapKey, m_CapAsked;
         int m_CapKeyMask = -1, m_CapAskedMask = -1;
+        bool m_CapKeyParts, m_CapAskedParts;
         bool m_CapValid; float m_CapStill;
         Vector3 m_CapMin, m_CapExt;
 
@@ -75,7 +76,7 @@ namespace Anatomy
             if (!want) { m_CapValid = false; return; }
             var key = m_Cube.worldToLocalMatrix * BodyT.localToWorldMatrix;
             int mask = (TissueCats * 31) ^ ((int)LensShape << 24) ^ (m_SliceAxis << 28);
-            if (mask != m_CapKeyMask || !Near(key, m_CapKey)) { m_CapKey = key; m_CapKeyMask = mask; m_CapStill = 0f; m_CapValid = false; }
+            if (PartsActive != m_CapKeyParts || mask != m_CapKeyMask || !Near(key, m_CapKey)) { m_CapKeyParts = PartsActive; m_CapKey = key; m_CapKeyMask = mask; m_CapStill = 0f; m_CapValid = false; }
             else m_CapStill += dt;
 
             if (m_CapTask != null && m_CapTask.IsCompleted)
@@ -83,15 +84,16 @@ namespace Anatomy
                 var r = m_CapTask.IsFaulted ? null : m_CapTask.Result;
                 if (m_CapTask.IsFaulted) Debug.LogWarning("[CubeCaps] " + m_CapTask.Exception?.GetBaseException().Message);
                 m_CapTask = null;
-                if (r != null && m_CapAskedMask == m_CapKeyMask && Near(m_CapAsked, m_CapKey)) { ApplyCaps(r); m_CapValid = true; }
+                if (r != null && m_CapAskedParts == PartsActive && m_CapAskedMask == m_CapKeyMask && Near(m_CapAsked, m_CapKey)) { ApplyCaps(r); m_CapValid = true; }
             }
             if (!m_CapValid && m_CapTask == null && m_CapStill >= 0.12f) StartCaps(key, mask);
             if (!m_CapValid) return;
             var tris = 0;
-            for (int s = 0; s < m_Systems.Count && s < 8; s++)
+            for (int s = 0; s < (PartsActive ? 1 : m_Systems.Count) && s < 8; s++)
             {
                 if (m_CapMeshes[s] == null || m_CapMeshes[s].vertexCount == 0) continue;
-                var rp = new RenderParams(m_Systems[s].Fast) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer };
+                var rp = new RenderParams(PartsActive ? m_PartsLens.Fast : m_Systems[s].Fast) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer };
+                if (PartsActive) rp.matProps = m_PartsProps;
                 Graphics.RenderMesh(rp, m_CapMeshes[s], 0, body2world * Matrix4x4.TRS(m_CapMin, Quaternion.identity, m_CapExt));
                 tris += (int)m_CapMeshes[s].GetIndexCount(0) / 3; m_Draws++;
             }
@@ -124,10 +126,10 @@ namespace Anatomy
             float margin = 0.003f;   // only what the lens touches: sections are closed along the face's edge
             bmin -= Vector3.one * margin; bmax += Vector3.one * margin;
             int tissue = LensMask;
-            for (int s = 0; s < m_Systems.Count && s < 8; s++)
+            for (int s = 0; s < (PartsActive ? 1 : m_Systems.Count) && s < 8; s++)
             {
-                if ((tissue & (1 << s)) == 0) continue;
-                var sd = m_Systems[s];
+                if (!PartsActive && (tissue & (1 << s)) == 0) continue;
+                var sd = PartsActive ? m_PartsLens : m_Systems[s];
                 for (int i = 0; i < sd.Chunks.Length; i++)
                 {
                     var c = sd.Chunks[i];
@@ -135,7 +137,8 @@ namespace Anatomy
                     job.Chunks.Add((s, sd.Bytes, c));
                 }
             }
-            job.Cat = m_Cat; job.Cats = TissueCats;
+            job.Cat = PartsActive ? m_PartsCats : m_Cat; job.Cats = TissueCats;
+            m_CapAskedParts = PartsActive;
             m_CapAsked = bodyToLens; m_CapAskedMask = mask;
             m_CapTask = Task.Run(() => ComputeCaps(job));
         }

@@ -19,7 +19,6 @@ namespace Anatomy
             if (CellularActive) StopCellular();
             if (CellMapActive) CellMapClose();
             if (m_StoryActive && !TreatmentPlaying) StopStory();
-            if (View == PartsView || m_PartsWanted) SetView(0);
             SetHandPage(HandTreatments);
         }
 
@@ -57,7 +56,7 @@ namespace Anatomy
                 button.Tip = sc.Title;
                 if (i % 2 == 1 || i + 1 == m_Treatments.Count) y -= .037f;
             }
-            menu.LiveLine(() => SelectedTreatment.Title, y, .010f, .022f);
+            menu.LiveLine(() => AtlasTitle(SelectedTreatment), y, .010f, .022f);
             y -= .035f;
             menu.LiveLine(() => TreatmentPlaying ? m_Story.Caption : "Select a lesson. Follow the active anatomy in the body and use the five steps to seek.",
                 y, .0083f, .045f).textWrappingMode = TMPro.TextWrappingModes.Normal;

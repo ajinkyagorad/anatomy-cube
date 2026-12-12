@@ -9,7 +9,7 @@ Reviewed on 12 December 2026 for the private development version. Only the retai
 | Source | Role in Anatomy Cube | Source and terms |
 | --- | --- | --- |
 | [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) | Default adult male atlas. The organ locations, selection IDs and guided lessons depend on this body. | [Retained model revision](https://github.com/Z-Anatomy/Models-of-human-anatomy/tree/ee50ea9f12948538e88a5ec9828036d487a7449d) · [Retained licence](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/ee50ea9f12948538e88a5ec9828036d487a7449d/License.txt) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) with component exceptions |
-| [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/) | Independent 2,234-part comparison view. The build tool reads the DBCLS archive directly. | [Publisher terms](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) · [Licence update](https://dbarchive.biosciencedbc.jp/update_histories/180) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/) | Independent 2,234-part comparison view and nine opt-in lesson previews. The build tool reads the DBCLS archive directly. | [Publisher terms](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) · [Licence update](https://dbarchive.biosciencedbc.jp/update_histories/180) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Human Atlas](https://github.com/ashemag/human-atlas) | Separate viewer of BodyParts3D. Useful for comparing selection and grouping. | Its viewer code and its model data have separate terms. The Unity comparison view uses the publisher's dataset. |
 | [HuBMAP Human Reference Atlas](https://github.com/hubmapconsortium/ccf-3d-reference-object-library) | 71 adapted urinary tract structures in the primary atlas, including kidneys, renal pelves and ureters. | Visible Human male v1.2. Kristen Browne, NIAID 3D Printing and Biovisualization, and the HuBMAP Consortium. CC BY 4.0. |
 
@@ -37,7 +37,7 @@ The maintainer's FAQ says a reader app integrating the model must share both the
 
 The editable licence changed between two checks on 12 December. The later export above explicitly dates the transition. Keep both dated records and the [historical licence](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/ee50ea9f12948538e88a5ec9828036d487a7449d/License.txt) with the source archive.
 
-The [Blender input check](../tools/check_atlas_lock.py) runs before the body exporters. The [Unity build check](../unity/Assets/ServerBuild/Editor/CubeAtlasLock.cs) verifies 37 staged files by name and SHA-256, including 28 primary mesh banks, three indexes, two imaging volumes and four independent comparison files. It also rejects additional mesh banks and raw model imports in the Cube folder. It runs in the editor without adding work to headset frames. Run the same audit offline with the retained inputs mounted locally.
+The [Blender input check](../tools/check_atlas_lock.py) runs before the body exporters. The [Unity build check](../unity/Assets/ServerBuild/Editor/CubeAtlasLock.cs) verifies 39 staged files by name and SHA-256, including 28 primary mesh banks, three indexes, two imaging volumes and six direct DBCLS files. It also rejects additional mesh banks and raw model imports in the Cube folder. It runs in the editor without adding work to headset frames. Run the same audit offline with the retained inputs mounted locally.
 
 ```sh
 python3 tools/check_atlas_lock.py --source "$SOURCE_DIR" --blend "$SOURCE_DIR/z-anatomy-blend/Z-Anatomy/Startup.blend"
@@ -50,11 +50,7 @@ On 12 December all 33 primary files matched the retained Cube project. The per-v
 
 The independent comparison and isolated viewer share 2,234 parts with matching IDs, tissue groups, names and triangle counts per part. Preserve the [DBCLS attribution and licence](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) and identify adaptations. Keep the earlier [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/) notice with Z-Anatomy.
 
-The [lesson audit](../tools/bodyparts_migration.py) found 15 of 37 distinct targets with unique matching labels after expanding side suffixes. Only 30 of 110 cues in the 12 hormone and 10 treatment lessons use solely such labels. The hypothalamus has two candidates. Liver and renal cortex need manual review. A name match alone cannot establish geometry or coverage.
-
-1. Review the pancreas, diaphragm and trachea in the independent viewer first. Confirm orientation, landmarks and the exact DBCLS part identifiers.
-2. Rebuild lesson anchors in the independent body's coordinates. Check interaction, narrated timing and visual detail against the retained version. Keep unsupported targets out of the independent viewer until equivalent anatomy is available.
-3. Validate complete scenes at 72 Hz on Quest, including the 13.89 ms frame budget. Audit embedded body meshes in films, imaging volumes, skin, labels and notices before treating any full build as free of Z-Anatomy. The current isolated viewer has no guided lessons.
+The [migration register](BodyParts3D-migration.md) records the opt-in integrated app preview, checks and remaining work. The [lesson audit](../tools/bodyparts_migration.py) reads actual Unity bindings and packaged scenarios. It includes inactive scenarios, embedded film meshes and shared dependencies. The isolated viewer still has no guided lessons. Keep the primary files and all credits in the integrated app.
 
 ## Changes and exclusions
 

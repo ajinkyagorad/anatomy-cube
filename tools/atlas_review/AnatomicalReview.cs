@@ -5,6 +5,17 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace Anatomy {
 public partial class AnatomyCubeSection {
+ public void CaptureLessonSite(int cue, string file) {
+  var ids=new HashSet<int>(m_Story.BeatIds(m_Story.StepBeatIndex(cue)));
+  var bounds=new Bounds();
+  bool first=true;
+  foreach(int id in ids){
+   if(first)bounds=m_Story.BoundsOf(id);
+   else bounds.Encapsulate(m_Story.BoundsOf(id));
+   first=false;
+  }
+  RenderAudit(ids,file,bounds.center,Math.Max(.009f,Math.Max(bounds.size.x,bounds.size.y)*.62f),true);
+ }
  void RenderAudit(HashSet<int> ids,string file,Vector3 centre,float extent,bool useStory){
   var shader=Shader.Find("Anatomy/CubeSection");
   UnityEditor.ShaderUtil.allowAsyncCompilation=false;
@@ -23,12 +34,12 @@ public partial class AnatomyCubeSection {
   cmd.SetGlobalFloat("_StoryDim",.12f);
   cmd.SetGlobalVector("_LessonMotion",useStory?m_Story.LessonMotion(m_Story.Clock):Vector4.zero);
   cmd.SetGlobalTexture("_StoryTex",m_Story.Texture);
-  cmd.SetGlobalTexture("_AnatTex",m_AnatTex);
+  cmd.SetGlobalTexture("_AnatTex",UsingPartsLesson ? m_PartsTex : m_AnatTex);
   cmd.SetGlobalFloat("_AnatReady",1);
   UploadCats();
   var meshes=new List<Mesh>();var mats=new List<Material>();
-  for(int s=0;s<m_Systems.Count;s++){
-   var sd=m_Systems[s];
+  for(int s=0;s<StorySystemCount;s++){
+   var sd=StoryDetail(s);
    var mat=SystemMaterial(shader,s,"test",true,UnityEngine.Rendering.CullMode.Off);mats.Add(mat);
    mat.SetFloat("_StoryMat",useStory?1:0);
    for(int i=0;i<sd.Chunks.Length;i++){

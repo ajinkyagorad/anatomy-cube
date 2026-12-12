@@ -12,7 +12,12 @@ public static class HormonePlayCheck
     const string Key = "CubeTest.Hormone";
     static double deadline;
     static int step, cue, lesson, frames;
-    static bool treatments;
+    static bool treatments, requested, spot, cuts;
+    static bool Parts => Environment.GetEnvironmentVariable("CUBE_AUDIT_BP") == "1";
+    static readonly string[] ExpectedParts = {
+        "hormone-insulin","hormone-glucagon","hormone-adrenaline","hormone-melatonin",
+        "care-flu","care-coronary","care-diabetes","care-depression","care-anxiety"
+    };
     static string path;
     static HormonePlayCheck()
     {
@@ -72,6 +77,38 @@ public static class HormonePlayCheck
             }
             int page=treatments ? AnatomyCubeSection.HandTreatments : AnatomyCubeSection.HandHormones;
             var ids=cube.Scenarios.Where(s=>s.Category==(treatments?"treatments":"hormones")).ToArray();
+            if (Parts && step==0 && !treatments) {
+                if (!requested) { requested=true; cube.SetView(4); return; }
+                if (cube.View!=4) return;
+                if (!spot) {
+                    spot=true;
+                    cube.SetSpot(772);
+                    if (Get<int>("m_SpotTris")<=0 || cube.StructureName(772)!="Pancreas")
+                        throw new Exception("BP3D spotlight");
+                    frames=Time.frameCount+3;
+                    return;
+                }
+                if (!cuts) {
+                    cuts=true;
+                    cube.SetSpot(0);
+                    cube.SetSideMode(true);
+                    cube.SetSkin(1);
+                    cube.SetShape(AnatomyCubeSection.Shape.Box);
+                    cube.LensHidden=false;
+                    cube.SetStyle(0);
+                    cube.AllTissue();
+                    cube.SetFilledCuts(true);
+                    cube.Cube.position=Get<Transform>("m_Body").TransformPoint(new Vector3(0,1.12f,0));
+                    frames=Time.frameCount+12;
+                    return;
+                }
+                if (!cube.CapsReady) return;
+                if (cube.CapTriangles<1) throw new Exception("BP3D cap empty");
+                Debug.Log($"PASS BP3D cut surfaces {cube.CapTriangles} triangles");
+                cube.SetFilledCuts(false);
+                cube.SetSideMode(false);
+                cube.SetSkin(0);
+            }
             if(step==0){
                 // No tracked wrist is present in batch mode. A hidden menu
                 // accepts callbacks but Unity skips child LateUpdate methods.
@@ -88,6 +125,10 @@ public static class HormonePlayCheck
             }else if(step==1){
                 Press(ids[lesson].Name=="PTH"?"PARATHYROID":ids[lesson].Name=="EPO"?"ERYTHROPOIETIN":ids[lesson].Name);
                 if(!cube.StoryActive || cube.Story.Current.Id!=ids[lesson].Id)throw new Exception("wrong lesson");
+                bool expected=Parts && ExpectedParts.Contains(ids[lesson].Id);
+                if(cube.UsingPartsLesson!=expected || cube.Story.Missing.Count!=0)
+                    throw new Exception("Wrong atlas or incomplete mapping "+ids[lesson].Id);
+                Debug.Log($"[AtlasCheck] {ids[lesson].Id} BP3D={cube.UsingPartsLesson}");
                 cube.TogglePlay();
                 frames=Time.frameCount+4;step=2;
             }else if(step==2){
@@ -101,6 +142,16 @@ public static class HormonePlayCheck
                 cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
                 frames=Time.frameCount+12; step=3;
             }else if(step==3){
+                if (cube.UsingPartsLesson) {
+                    var anchored=cube.Story.BeatIds(cube.Story.StepBeatIndex(cue));
+                    if (anchored.Count==0 || anchored.Any(i=>cube.Story.BoundsOf(i).size.sqrMagnitude<=0))
+                        throw new Exception("No anatomical bounds");
+                    if (ids[lesson].Id=="hormone-insulin" && cue==2 && anchored.Count!=9)
+                        throw new Exception("Missing hepatic segments");
+                    File.AppendAllText(path+"/targets.csv",ids[lesson].Id+","+cue+","+string.Join(" ",anchored)+"\n");
+                    if (cue==0 || cue==2 || ids[lesson].Id=="hormone-insulin")
+                        cube.CaptureLessonSite(cue,path+"/"+ids[lesson].Id+cue+".png");
+                }
                 if(!treatments && lesson==0 && cue==1)Capture(menu,"menu");
                 if(cue==2 && menu.gameObject.activeSelf)throw new Exception("expected hidden panel");
                 if(cue==2)menu.gameObject.SetActive(true);
@@ -116,7 +167,7 @@ public static class HormonePlayCheck
                 }
                 File.AppendAllText(path+"/models.csv",$"{ids[lesson].Id},{cue},{site},{motion.x},{motion.y},{motion.z},{motion.w}\n");
                 if (cube.StoryDropped != 0 || cube.SubmittedTriangles+cube.ContextTriangles>cube.TriangleBudget)
-                    throw new Exception("Lesson exceeded geometry budget "+ids[lesson].Id+" step "+cue);
+                    throw new Exception("Lesson exceeded geometry budget "+ids[lesson].Id+" step "+cue+$" body {cube.SubmittedTriangles} context {cube.ContextTriangles} dropped {cube.StoryDropped} cap {cube.TriangleBudget}");
                 if(treatments && cue==3 && lesson==2)Capture(menu,"controls");
                 if(cube.StoryMidTier)throw new Exception("lower tier");
                 string line=$"{ids[lesson].Id},{cue+1},{cube.SubmittedTriangles},{cube.ContextTriangles},{cube.Draws},{cube.TriangleBudget},{cube.StoryDropped}";
@@ -125,7 +176,10 @@ public static class HormonePlayCheck
                 if(++cue<5)step=2;
                 else{
                     Press("REPLAY");Press("STOP");
-                    if(cube.StoryActive)throw new Exception("stop");
+                    if(cube.StoryActive || cube.UsingPartsLesson || (Parts && cube.View!=4))throw new Exception("stop");
+                    if(Shader.GetGlobalTexture("_StoryTex")!=cube.Story.Texture ||
+                       Shader.GetGlobalTexture("_AnatTex")!=Get<Texture2D>("m_AnatTex"))
+                        throw new Exception("atlas texture leaked");
                     Debug.Log($"PASS {ids[lesson].Id} audio and 5 organ jumps");
                     cue=0;
                     if(++lesson<ids.Length)step=1;
@@ -136,6 +190,12 @@ public static class HormonePlayCheck
                     }
                 }
             }else if(step==4){
+                if (Parts) {
+                    Press("INSULIN");
+                    if (!cube.UsingPartsLesson) throw new Exception("re-enter BP3D");
+                    cube.SetView(0);
+                    if (cube.StoryActive || cube.UsingPartsLesson || cube.View!=0) throw new Exception("atlas exit");
+                }
                 Press("VASOPRESSIN"); Press("RELATED");
                 if(menu.CurrentPage!=AnatomyCubeSection.HandCellular || cube.StoryActive)throw new Exception("handoff");
                 step++;

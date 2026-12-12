@@ -157,7 +157,7 @@ namespace Anatomy
         // RunScenario selects chunk IDs before it sets m_StoryActive. Keep
         // the ID table and the vertex buffer on the same tier throughout.
         bool FullDetailLesson => m_StorySource?.Category == "hormones" || m_StorySource?.Category == "treatments";
-        SystemData Geo(int s) => !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Mid[s].ChunkIds != null ? m_Mid[s] : m_Systems[s];
+        SystemData Geo(int s) => UsingPartsLesson ? m_PartsLessonBank : !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Mid[s].ChunkIds != null ? m_Mid[s] : m_Systems[s];
         public bool StoryMidTier => !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Systems.Count > 0 && m_Mid[0].ChunkIds != null;
         readonly Material[] m_SpotMats = new Material[8];
         readonly Dictionary<int, string> m_Names = new Dictionary<int, string>();
@@ -201,7 +201,7 @@ namespace Anatomy
         float m_Size;
         int m_Frame, m_SubmittedTris, m_Draws, m_Meshes, m_LoadedBytes;
         AnatomyCubeMenu m_Menu;
-        readonly AnatomyCubeStory m_Story = new AnatomyCubeStory();
+        readonly AnatomyCubeStory m_PrimaryStory = new AnatomyCubeStory();
         readonly List<AnatomyCubeStory.Scenario> m_Scenarios = new List<AnatomyCubeStory.Scenario>();
         /// <summary>Round 9 (owner: "the small intestines are jagged, broken meshes ... the animations are incomplete"):
         /// sequences not ready are left out of the release (files kept; -cubeAllSequences loads them for work).</summary>
@@ -558,7 +558,7 @@ namespace Anatomy
         [Serializable] sealed class DurationsDto { public float[] seconds; }
         [Serializable] sealed class IndexDto { public string schema; public string[] files; }
 
-        public string StructureName(int id) => m_Names.TryGetValue(id, out var n) ? n : "#" + id;
+        public string StructureName(int id) => (PartsActive || UsingPartsLesson) && id > 0 && id < m_PartsNames.Length ? m_PartsNames[id] : m_Names.TryGetValue(id, out var n) ? n : "#" + id;
 
         static bool ParseIndex(SystemData sd)
         {
@@ -1124,7 +1124,12 @@ namespace Anatomy
                 return;
             }
             m_PartsWanted = false;
-            if (View == PartsView) ReleaseParts();
+            if (View == PartsView)
+            {
+                if (m_StoryActive) StopStory();
+                SetSpot(0);
+                ReleaseParts();
+            }
             View = v;
             // ALL MESHES: every tissue in the lens and the skin around it (glass unless already chosen).
             if (v == 1) { SetLens(0); if (Skin == 0) SetSkin(1); }
@@ -1138,16 +1143,17 @@ namespace Anatomy
             SpotId = id;
             foreach (var m in m_SpotMeshes) Destroy(m.mesh);
             m_SpotMeshes.Clear(); m_SpotTris = 0;
-            if (id <= 0 || !m_IndexReady) { SpotId = 0; if (m_SpotLabel != null) m_SpotLabel.gameObject.SetActive(false); return; }
+            if (id <= 0 || !m_IndexReady || (PartsActive && id >= m_PartsCentres.Length)) { SpotId = 0; if (m_SpotLabel != null) m_SpotLabel.gameObject.SetActive(false); return; }
             var shader = Shader.Find("Anatomy/CubeSection");
             var ids = new HashSet<int> { id };
-            for (int s = 0; s < m_Systems.Count; s++)
+            for (int s = 0; s < (PartsActive ? 1 : m_Systems.Count); s++)
             {
-                var cids = m_Systems[s].ChunkIds;
+                var bank = PartsActive ? m_PartsLens : m_Systems[s];
+                var cids = bank.ChunkIds;
                 for (int i = 0; i < cids.Length; i++)
                 {
                     if (Array.IndexOf(cids[i], (ushort)id) < 0) continue;
-                    var mesh = BuildFilteredMesh(m_Systems[s].Bytes, in m_Systems[s].Chunks[i], ids, out int tris);
+                    var mesh = BuildFilteredMesh(bank.Bytes, in bank.Chunks[i], ids, out int tris);
                     if (mesh == null) continue;
                     m_SpotMeshes.Add((s, i, mesh, tris)); m_SpotTris += tris;
                     if (m_SpotMats[s] == null)
@@ -1157,7 +1163,7 @@ namespace Anatomy
                     }
                 }
             }
-            m_SpotCentre = m_Story.CentroidOf(id, Vector3.zero);
+            m_SpotCentre = PartsActive ? m_PartsCentres[id] : m_Story.CentroidOf(id, Vector3.zero);
             if (m_SpotLabel == null)
             {
                 var go = new GameObject("Spotlight label");
@@ -1174,7 +1180,6 @@ namespace Anatomy
         /// <summary>B: spotlight the structure nearest the lens centre (among the systems the tissue filter shows), or release.</summary>
         public bool ToggleSpotAtLens()
         {
-            if (PartsActive) { Notify("BodyParts3D: use the lens centre label", false); return false; }
             if (SpotId > 0) { SetSpot(0); Notify("spotlight released", false); return false; }
             if (!m_IndexReady) { Notify("still indexing structures - a few seconds", true); return false; }
             int id = NearestStructure(BodyT.InverseTransformPoint(m_Cube.position), LensMask, 0.08f, out float dist);
@@ -1230,7 +1235,7 @@ namespace Anatomy
             hitDistance = 0f;
             // What is visible outside the lens and can be clicked: the skeleton (SKELETON, ALL MESHES),
             // the tissue filter in the internal decimated view, nothing in LENS ONLY.
-            int mask = View == 3 ? LensMask : View == 0 || View == 1 ? 1 : 0;
+            int mask = View == 3 ? LensMask : View == 0 || View == 1 || PartsActive ? 1 : 0;
             if (mask == 0 || m_Body == null) return 0;
             Vector3 o = m_Body.InverseTransformPoint(world.origin), d = m_Body.InverseTransformDirection(world.direction).normalized;
             if (FlipX) { o.x = -o.x; d.x = -d.x; }
@@ -1238,7 +1243,7 @@ namespace Anatomy
             for (int s = 0; s < m_Systems.Count; s++)
             {
                 if ((mask & (1 << s)) == 0) continue;
-                var sd = m_Systems[s]; var b = sd.Bytes;
+                var sd = PartsActive ? m_PartsShell : m_Systems[s]; var b = sd.Bytes;
                 foreach (var ch in sd.Chunks)
                 {
                     if (!RayBox(o, d, ch.Min - Vector3.one * 0.01f, ch.Max + Vector3.one * 0.01f, out float t0) || t0 > bestT) continue;
@@ -1296,17 +1301,18 @@ namespace Anatomy
             StopMotion();
             m_StorySource = sc;
             var run = m_Narration ? AnatomyCubeStory.Narrated(sc) : sc;
-            m_Story.Begin(run, m_Names);
+            if (m_PartsWanted) m_PartsWanted = false;
+            if (View == PartsView) SetSpot(0);
+            BeginAtlasLesson(sc, run);
             m_StoryChunks.Clear(); m_StoryMeshes.Clear(); m_StoryBuilt = 0;
             m_StoryIdSet = new HashSet<int>(m_Story.Ids);
-            for (int s = 0; s < m_Systems.Count; s++)
+            for (int s = 0; s < StorySystemCount; s++)
             {
                 var ids = Geo(s).ChunkIds;
                 for (int i = 0; i < ids.Length; i++)
                     foreach (var id in ids[i])
                         if (m_StoryIdSet.Contains(id)) { m_StoryChunks.Add((s, i)); break; }
             }
-            if (View == PartsView || m_PartsWanted) SetView(0);
             m_StoryActive = true; m_Paused = false; m_VoiceStep = -2; m_VoiceRestart = true; m_StoryLens = false; m_StoryDim = 0f;
             m_StoryOrderVersion = -1; m_CaptionStep = -99;
             // Round 5 ("it looks like a chicken leg ... good to have the skin on top visible"; "if you are
@@ -1323,7 +1329,8 @@ namespace Anatomy
             if (m_Menu != null) m_Menu.SetPage(2);
             BeginVitals(sc);   // SENSORS (0.2.42): the instrument and its monitor, when the sequence explains one
             StartCoroutine(LoadClips(sc, m_SpeedIdx));
-            Notify(sc.Title, false);
+            string atlas = View != PartsView ? "" : UsingPartsLesson ? "BP3D • " : "Original atlas • ";
+            Notify(atlas + sc.Title, false);
             Debug.Log($"[CubeStory] start {sc.Name}: {m_Story.Ids.Count} structures in {m_StoryChunks.Count} chunks, period {run.Period:F1} s, {m_Story.StepCount} steps" +
                       (run != sc ? " (narrated)" : "") + (m_Story.Missing.Count > 0 ? $"; unmatched: {string.Join(", ", m_Story.Missing)}" : ""));
             return true;
@@ -1338,7 +1345,7 @@ namespace Anatomy
             m_StoryThin = 0; m_StorySlowFor = m_StoryFastFor = 0f;
             EndVitals();
             EndZoom();
-            m_Story.End(); m_StorySource = null;
+            m_Story.End(); EndAtlasLesson(); m_StorySource = null;
             foreach (var m in m_StoryMeshes) Destroy(m.mesh);
             ClearStoryGroups();
             m_StoryChunks.Clear(); m_StoryMeshes.Clear(); m_OverlayMeshes.Clear();
@@ -1875,8 +1882,8 @@ namespace Anatomy
                 return;
             }
             DrawChunks();
-            if (!PartsActive) UpdateCaps(dt, Remote ? RemoteMatrix * BodyT.localToWorldMatrix : BodyT.localToWorldMatrix);
-            if (!PartsActive) DrawSpot();
+            UpdateCaps(dt, Remote ? RemoteMatrix * BodyT.localToWorldMatrix : BodyT.localToWorldMatrix);
+            DrawSpot();
             if (!m_HoldSize) AdaptSize();
             UpdateCentreName(dt);
             SetLabel();
@@ -1963,8 +1970,9 @@ namespace Anatomy
             // so it now outranks the sequence's RESTING parts: those are shed farthest-first (DrawStory's cap), and the
             // skeleton goes only when the live parts alone do not fit beside it, or the frame guard is at level 2.
             // Until round 8 it went whenever the whole sequence wanted the budget (HEARTBEAT: 279k + 1k body).
-            m_RefShed = story && (m_StoryLiveWant + TotalTris(m_Shells[0]) + WorldTriangles > budget || m_StoryThin >= 2);   // the VR room counts too (round 9: 105 % on the sky island)
-            if (skeleton && !m_RefShed) ctx += DrawSystem(m_Shells[0], body2world, clipBody, false);
+            var reference = UsingPartsLesson ? m_PartsReference : m_Shells[0];
+            m_RefShed = story && (m_StoryLiveWant + TotalTris(reference) + WorldTriangles > budget || m_StoryThin >= 2);   // the VR room counts too (round 9: 105 % on the sky island)
+            if (skeleton && !m_RefShed) ctx += DrawSystem(reference, body2world, clipBody, false);
             if (skeleton && !m_RefShed && clipBody && TunnelMode == 1) ctx += DrawTunnelGlass(body2world);
             // Full view: shed systems in order until it fits.
             m_FullMask = 0;
@@ -1982,9 +1990,9 @@ namespace Anatomy
             // Skin: asked for, allowed by the governor, and affordable.
             m_SkinShed = false;
             if (PartsActive) ctx += DrawSystem(m_PartsShell, body2world, clipBody, true);
-            if (Skin > 0 && !MotionActive && !PartsActive)
+            if (Skin > 0 && !MotionActive && (!PartsActive || m_PartsOutline?.Mat != null))
             {
-                var skinSd = story && m_StorySkinAuto && m_StorySkin != null ? m_StorySkin : m_Shells[1];
+                var skinSd = (UsingPartsLesson || PartsActive) ? m_PartsOutline : story && m_StorySkinAuto && m_StorySkin != null ? m_StorySkin : m_Shells[1];
                 int skinCost = TotalTris(skinSd);
                 // In a sequence the skin is context only: it draws when the whole sequence still fits beside it.
                 if (!m_Governor.SkinAllowed || ctx + skinCost > room || (story && (ctx + skinCost + m_StoryWant > budget || m_StoryThin >= 1))) m_SkinShed = true;
@@ -2174,7 +2182,9 @@ namespace Anatomy
             foreach (var (s, i, mesh, _) in m_SpotMeshes)
             {
                 var rp = new RenderParams(m_SpotMats[s]) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer };
-                Graphics.RenderMesh(rp, mesh, 0, body2world * ChunkMatrix(in m_Systems[s].Chunks[i]));
+                var bank = PartsActive ? m_PartsLens : m_Systems[s];
+                if (PartsActive) rp.matProps = m_PartsProps;
+                Graphics.RenderMesh(rp, mesh, 0, body2world * ChunkMatrix(in bank.Chunks[i]));
             }
             if (m_SpotLabel != null)
             {

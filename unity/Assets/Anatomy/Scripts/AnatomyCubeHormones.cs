@@ -21,7 +21,6 @@ namespace Anatomy
             if (CellularActive) StopCellular();
             if (CellMapActive) CellMapClose();
             if (m_StoryActive && !HormonePlaying) StopStory();
-            if (View == PartsView || m_PartsWanted) SetView(0);
             SetHandPage(HandHormones);
         }
 
@@ -126,7 +125,7 @@ namespace Anatomy
                 b.Tip = sc.Title + ". Play from the beginning.";
                 if (col == 1 || i == m_Hormones.Count - 1) y -= 0.037f;
             }
-            menu.LiveLine(() => HormoneSelection.Title, y, 0.010f, 0.024f);
+            menu.LiveLine(() => AtlasTitle(HormoneSelection), y, 0.010f, 0.024f);
             y -= 0.030f;
             menu.LiveLine(() => HormonePlaying ? m_Story.Caption : "Select a lesson or jump directly to an organ.",
                 y, 0.008f, 0.032f, AnatomyCubeMenu.CubeGlass.SubInk).textWrappingMode = TMPro.TextWrappingModes.Normal;

@@ -3,6 +3,7 @@ import ast
 import json
 import re
 from check_atlas_lock import manifest as atlas_manifest
+from bodyparts_migration import routing
 from hormone_lessons import lessons, speeds, ROOT
 from treatment_lessons import lessons as treatments
 
@@ -15,7 +16,7 @@ def require(condition, message):
 def main():
     directory = ROOT / 'unity/Assets/Anatomy/Scripts'
     pins = atlas_manifest()
-    require(sum(name.endswith('.chk') for name in pins) == 30, 'Missing atlas banks')
+    require(sum(name.endswith('.chk') for name in pins) == 32, 'Missing atlas banks')
     build = (ROOT / 'unity/Assets/ServerBuild/Editor/ServerBuild.cs').read_text()
     require('CubeAtlasLock.Verify(' in build, 'Missing build-time atlas verification')
     credits = (directory / 'AnatomyCubeExtras.cs').read_text()
@@ -37,6 +38,12 @@ def main():
                            re.search(r'\b' + re.escape(entry) + r'\s*=\s*"([^"]+)"', constants)[1])
     require(len(runtime) == len(set(runtime)) and set(runtime) == listed,
             'Film IDs must be unique and match the authored catalogue')
+    routes, groups, held = routing()
+    targets = {prefix + row[0]: {organ for _, match, _ in row[-1] for organ in match.split('|')}
+               for prefix, library in (('hormone-', lessons), ('care-', treatments)) for row in library}
+    require(routes <= targets.keys() and not routes & held, 'Invalid BP3D lesson list')
+    for key in routes:
+        require(targets[key] <= groups.keys(), 'Unbound BP3D cue in ' + key)
     for library in (lessons, treatments):
         require(len({row[0] for row in library}) == len(library), 'Duplicate lesson ID')
         for key, *_, steps in library:

@@ -35,7 +35,7 @@ def manifest():
     source = LOCK.read_text()
     pairs = re.findall(r'^([0-9a-f]{64})  (\S+)$', source, re.M)
     pins = {name: digest for digest, name in pairs}
-    if REVISION not in source or len(pairs) != 37 or len(pins) != 37:
+    if REVISION not in source or len(pairs) != 39 or len(pins) != 39:
         raise ValueError('Incomplete Cube atlas lock')
     return pins
 

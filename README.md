@@ -12,7 +12,7 @@ This private repository tracks the application source, shaders, package versions
 
 | Experience | What to try | Scope |
 | --- | --- | --- |
-| Explore | Inspect a system, select a structure, or switch bodies under **Explore → Body → BP3D**. Press BP3D again to return. | 3,639 primary structures and 2,234 independent BodyParts3D parts |
+| Explore | Inspect a system, select a structure, or switch bodies under **Explore → Body → BP3D**. Press BP3D again to return. [Guided lesson preview](docs/BodyParts3D-migration.md) | 3,639 primary structures and 2,234 independent BodyParts3D parts |
 | How It Works and Devices | Follow a body process or inspect an imaging, implant or surgical explanation. | 55 sequences with 476 steps |
 | Cellular | Start from the body map, choose a film and seek through its steps. | 26 narrated films at eight body sites |
 | Hormones | Follow a signal from gland to target and feedback. Select an organ on the timeline to revisit a step. | 12 lessons with 60 steps and eight narration speeds |
@@ -53,7 +53,7 @@ It compares the film list in C# with the authored catalogue, checks hormone and 
 | Content path | Required material |
 | --- | --- |
 | Root of the content directory | Structure index, names, numbered system chunks, detail tiers, skeleton, skin and imaging volumes |
-| `bodyparts/` | `parts.tsv`, `overview.chk`, `detail.chk` and the DBCLS notice |
+| `bodyparts/` | `parts.tsv`, `overview.chk`, `detail.chk`, `lesson.chk`, `story-skin.chk` and the DBCLS notice |
 | `phenomena/` and `voice/` | Matched story definitions and Ogg clips for all playback speeds |
 | `cellular/` | Film catalogue, body-map meshes, previews, film folders and molecular assets |
 | `world/` | Environment assets used by the viewer |
@@ -81,7 +81,7 @@ Use a separate output directory for `HormonePlayCheck.Run`. Run it in Unity batc
 Anatomy models: Z-Anatomy (Gauthier Kervyn and contributors), CC BY-SA 4.0, https://www.z-anatomy.com. BodyParts3D, The Database Center for Life Science, CC BY 4.0.
 
 - [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) supplies the primary atlas, frozen to [7 August 2026](https://github.com/Z-Anatomy/Models-of-human-anatomy/tree/ee50ea9f12948538e88a5ec9828036d487a7449d). All Z-Anatomy model updates are blocked by project policy. [HuBMAP Human Reference Atlas](https://github.com/hubmapconsortium/ccf-3d-reference-object-library) supplies replacement urinary anatomy.
-- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) supplies the independent comparison atlas. [Human Atlas](https://github.com/ashemag/human-atlas) is another viewer of this dataset.
+- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) supplies the independent atlas and nine opt-in guided lessons. [Human Atlas](https://github.com/ashemag/human-atlas) is another viewer of this dataset.
 - [HumanBody](https://github.com/ajinkyagorad/HumanBody) explores activities, nutrition, sensory responses, wellbeing and illness in Python. Its examples are design references. Clinical claims require independent evidence.
 
 See [model sources and outstanding rights questions](docs/Model-sources.md) for the build checks, the BodyParts3D migration and the unresolved app-code question. See the [source policy](AGENTS.md). Keep credentials, signing files, raw data, Unity caches, media, builds and logs outside this repository.

@@ -109,10 +109,10 @@ namespace Anatomy
                     "The model is an adult <b>male</b> reference body (a female model is not included yet).";
                 case 1: return
                     // Keep the retained model credit separate from the independent comparison atlas.
-                    "<b>BP3D comparison view</b>: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (creativecommons.org/licenses/by/4.0). " +
-                    "Adapted for Anatomy Cube: coordinates, mesh compression, colours, tissue groups and skeletal overview. dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html\n" +
+                    "<b>BP3D exploration and selected lessons</b>: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (creativecommons.org/licenses/by/4.0). " +
+                    "Adapted for Anatomy Cube: coordinates, mesh compression, colours, tissue groups, skeletal overview, lesson skin and grouped liver segments. dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html\n" +
                     "Anatomy models: Z-Anatomy (Gauthier Kervyn and contributors), CC BY-SA 4.0, https://www.z-anatomy.com. BodyParts3D, The Database Center for Life Science, CC BY 4.0.\n" +
-                    "<b>Primary atlas</b> • Z-Anatomy export of 7 Aug 2026 (ee50ea9f). Its BodyParts3D source credits Kousaku Okubo and The Database Center for Life Science under CC BY-SA 2.1 Japan (creativecommons.org/licenses/by-sa/2.1/jp/). The CC BY 4.0 BodyParts3D credit above applies to the independent comparison. " +
+                    "<b>Primary atlas</b> • Z-Anatomy export of 7 Aug 2026 (ee50ea9f). Its BodyParts3D source credits Kousaku Okubo and The Database Center for Life Science under CC BY-SA 2.1 Japan (creativecommons.org/licenses/by-sa/2.1/jp/). The CC BY 4.0 BodyParts3D credit above applies to the independent DBCLS model. " +
                     "Cranial Nerves and Foramina - University of Dundee, CAHID - CC BY 4.0. " +
                     "Cerebral cortex surfaces: Brain for Blender - Anderson M. Winkler (brainder.org) - CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0/), credited upstream as \"Brainder, University of Washington\". " +
                     "Kidneys, renal pelves, calyces and ureters: HuBMAP Human Reference Atlas 3D reference organs (Visible Human male, v1.2) - Kristen Browne, NIAID 3D Printing and Biovisualization, and the HuBMAP Consortium - CC BY 4.0 (creativecommons.org/licenses/by/4.0); reduced and fitted to this body.\n" +

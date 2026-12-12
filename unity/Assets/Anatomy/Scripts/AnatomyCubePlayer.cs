@@ -758,9 +758,9 @@ namespace Anatomy
             if (axis < 0) { var sz = bb.size; axis = sz.x >= sz.y && sz.x >= sz.z ? 0 : sz.y >= sz.z ? 1 : 2; }
             float hi = bb.max[axis], lo = bb.min[axis], target = Mathf.Lerp(hi, lo, Mathf.Clamp01(t)), slab = (hi - lo) * 0.04f + 0.002f;
             Vector3 sum = Vector3.zero; int n = 0;
-            for (int s = 0; s < m_Systems.Count; s++)
+            for (int s = 0; s < StorySystemCount; s++)
             {
-                var sd = m_Systems[s]; var bytes = sd.Bytes;
+                var sd = StoryDetail(s); var bytes = sd.Bytes;
                 for (int i = 0; i < sd.Chunks.Length; i++)
                 {
                     if (System.Array.IndexOf(sd.ChunkIds[i], (ushort)id) < 0) continue;
@@ -782,9 +782,9 @@ namespace Anatomy
         public float RegionFraction(int id, Vector4 region, float falloff)
         {
             int inside = 0, total = 0;
-            for (int s = 0; s < m_Systems.Count; s++)
+            for (int s = 0; s < StorySystemCount; s++)
             {
-                var sd = m_Systems[s]; var bytes = sd.Bytes;
+                var sd = StoryDetail(s); var bytes = sd.Bytes;
                 for (int i = 0; i < sd.Chunks.Length; i++)
                 {
                     if (System.Array.IndexOf(sd.ChunkIds[i], (ushort)id) < 0) continue;
