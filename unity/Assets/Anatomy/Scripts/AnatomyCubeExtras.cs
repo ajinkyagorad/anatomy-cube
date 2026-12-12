@@ -82,7 +82,7 @@ namespace Anatomy
 
         // ---- about, credits, terms --------------------------------------------------------------
 
-        static readonly string[] AboutTitles = { "ABOUT", "CREDITS + LICENCES", "TERMS + PRIVACY" };
+        static readonly string[] AboutTitles = { "ABOUT", "MODELS", "TERMS + PRIVACY", "CREDITS" };
         int m_AboutPage;
         TextMeshPro m_AboutText;
 
@@ -112,13 +112,14 @@ namespace Anatomy
                     "<b>BP3D comparison view</b>: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (creativecommons.org/licenses/by/4.0). " +
                     "Adapted for Anatomy Cube: coordinates, mesh compression, colours, tissue groups and skeletal overview. dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html\n" +
                     "Anatomy models: Z-Anatomy (Gauthier Kervyn and contributors), CC BY-SA 4.0, https://www.z-anatomy.com. BodyParts3D, The Database Center for Life Science, CC BY 4.0.\n" +
-                    "The retained Z-Anatomy source credits Kousaku Okubo and cites the earlier BodyParts3D CC BY-SA 2.1 Japan terms. " +
+                    "<b>Primary atlas</b> • Z-Anatomy export of 7 Aug 2026 (ee50ea9f). Its BodyParts3D source credits Kousaku Okubo and The Database Center for Life Science under CC BY-SA 2.1 Japan (creativecommons.org/licenses/by-sa/2.1/jp/). The CC BY 4.0 BodyParts3D credit above applies to the independent comparison. " +
                     "Cranial Nerves and Foramina - University of Dundee, CAHID - CC BY 4.0. " +
-                    "Cerebral cortex surfaces: Brain for Blender - Anderson M. Winkler (brainder.org) - CC BY-SA 3.0 (credited upstream as \"Brainder, University of Washington\"). " +
+                    "Cerebral cortex surfaces: Brain for Blender - Anderson M. Winkler (brainder.org) - CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0/), credited upstream as \"Brainder, University of Washington\". " +
                     "Kidneys, renal pelves, calyces and ureters: HuBMAP Human Reference Atlas 3D reference organs (Visible Human male, v1.2) - Kristen Browne, NIAID 3D Printing and Biovisualization, and the HuBMAP Consortium - CC BY 4.0 (creativecommons.org/licenses/by/4.0); reduced and fitted to this body.\n" +
                     "<b>Not included</b> (non-commercial or unclear source): the inner and middle ear (cochlea, vestibule, ossicles, eardrum, cochlear and vestibular nerves), Z-Anatomy's own kidneys, renal pelves, intrarenal and segmental renal vessels and ureters (replaced by the HuBMAP organs above), and the white matter of the telencephalon. Sequences that name them say so.\n" +
                     "<b>Changes made</b>: 42 curves converted to meshes, structures re-exported in chunks, positions quantised to 16 bits, smooth normals recomputed; a reduced skeleton, a reduced whole-body view and a rebuilt closed skin made from the atlas; recoloured; shaders, highlight styles and animations added. " +
-                    "Adapted anatomy data under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Changed meshes and rebuild scripts at https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data\n" +
+                    "Adapted anatomy data under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Changed meshes and rebuild scripts at https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data";
+                case 3: return
                     "<b>Voice</b>: Kokoro-82M (hexgrad), Apache-2.0, voice bm_george, rendered offline.\n" +
                     // CELLULAR begin (0.3.0): the sources of the Krebs-cycle zoom
                     "<b>Cellular (Krebs cycle zoom)</b>: protein structures from the RCSB Protein Data Bank (wwPDB), CC0 1.0 - 8ZVU, 7ACN (pig), 6L59, 7WGR, 6WCV, 8GS8, 5UPP, 2DFD, 5XTD, 5XTE, 5Z62, 8H9S (human unless noted) with their primary citations on each protein's card; " +
@@ -142,11 +143,13 @@ namespace Anatomy
         void BuildAbout(float top)
         {
             float y = top;
-            for (int k = 0; k < AboutTitles.Length; k++)
+            int count = BodyPartsOnly ? 3 : AboutTitles.Length;
+            float spacing = 0.315f / count;
+            for (int k = 0; k < count; k++)
             {
                 int p = k;
-                T(m_Menu.Add(AboutTitles[k], (k - 1) * 0.105f, y, 0.102f, () => m_AboutPage = p, () => m_AboutPage == p, null, 0.03f, AnatomyCubeMenu.Kind.Choice, k == 0 ? "info" : null),
-                  k == 0 ? "What this app is, and what it is not (not a medical device)." : k == 1 ? "Who made the anatomy model, the voice and the software, and their licences." : "Terms of use and privacy: what is and is not collected.");
+                T(m_Menu.Add(k == 2 && !BodyPartsOnly ? "TERMS" : AboutTitles[k], (k - (count - 1) * 0.5f) * spacing, y, spacing - 0.003f, () => m_AboutPage = p, () => m_AboutPage == p, null, 0.03f, AnatomyCubeMenu.Kind.Choice, k == 0 ? "info" : null),
+                  k == 0 ? "What this app is, and what it is not (not a medical device)." : k == 1 ? "Anatomy sources, licences and changes." : k == 3 ? "Cellular models, voice, imagery and software licences." : "Terms of use and privacy: what is and is not collected.");
             }
             y -= 0.022f;
             m_AboutText = m_Menu.LiveLine(() => m_AboutPage == 0 && m_BenchResult != null ? m_BenchResult + "\n" + AboutText(0) : AboutText(m_AboutPage), y - 0.172f, 0.0072f, 0.32f, new Color(.9f, .95f, 1f));

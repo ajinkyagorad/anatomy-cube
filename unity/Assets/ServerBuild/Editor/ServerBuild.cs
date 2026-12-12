@@ -211,36 +211,23 @@ public static class ServerBuild
         bool only = args.Contains("-cubeBodyPartsOnly");
         if (!only && !File.Exists(marker) && !File.Exists(manifest))
         {
-            // Incremental staging previously omitted this folder, leaving a dead view button.
-            string comparison = Path.Combine(Application.streamingAssetsPath, "anatomy-cube/bodyparts");
-            foreach (string file in new[] { "NOTICE.txt", "parts.tsv", "overview.chk", "detail.chk" })
-            {
-                var info = new FileInfo(Path.Combine(comparison, file));
-                if (!info.Exists || info.Length == 0)
-                    throw new InvalidDataException("BodyParts3D comparison file missing: " + file);
-            }
+            CubeAtlasLock.Verify(Path.Combine(Application.streamingAssetsPath, "anatomy-cube"));
             return false;
         }
         if (!only || !File.Exists(marker) || !File.Exists(manifest) ||
             !args.Contains("-cubePrivateServer") || args.Contains("-cubeIncludedFilms"))
             throw new InvalidDataException("BodyParts3D viewer requires an isolated stage, -cubeBodyPartsOnly and -cubePrivateServer, without films.");
-        string Digest(string path)
-        {
-            using var sha = System.Security.Cryptography.SHA256.Create();
-            using var input = File.OpenRead(path);
-            return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
-        }
-        if (Digest(manifest) != "b41de2c520c53775f03c10ce6f94e26abf76a9831b5d513e48889c96875aada2")
+        if (CubeAtlasLock.Digest(manifest) != "b41de2c520c53775f03c10ce6f94e26abf76a9831b5d513e48889c96875aada2")
             throw new InvalidDataException("Unknown BodyParts3D manifest");
         var expected = File.ReadAllLines(manifest).ToDictionary(x => "anatomy-cube/" + x.Substring(66), x => x.Substring(0, 64));
-        if (Digest(marker) != expected["anatomy-cube/parts.tsv"])
+        if (CubeAtlasLock.Digest(marker) != expected["anatomy-cube/parts.tsv"])
             throw new InvalidDataException("Incorrect BodyParts3D tissue table");
         string root = Application.streamingAssetsPath;
         foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             if (file.EndsWith(".meta", StringComparison.Ordinal)) continue;
             string name = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (!expected.TryGetValue(name, out string hash) || Digest(file) != hash)
+            if (!expected.TryGetValue(name, out string hash) || CubeAtlasLock.Digest(file) != hash)
                 throw new InvalidDataException("Unapproved viewer input: " + name);
             expected.Remove(name);
         }

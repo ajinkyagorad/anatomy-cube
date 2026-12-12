@@ -1,5 +1,9 @@
 # Export Z-Anatomy skeleton (context) + right quadriceps (highlight) as a light GLB. Read-only on the source .blend.
 import bpy, re, sys, bmesh
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from check_atlas_lock import require_blend
+require_blend(bpy.data.filepath)
 out = sys.argv[-1]
 objs = [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) > 0]
 root = next(c for c in bpy.data.collections if c.name.startswith('1: Skeletal'))

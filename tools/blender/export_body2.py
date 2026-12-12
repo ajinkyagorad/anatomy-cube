@@ -1,6 +1,10 @@
 # Z-Anatomy export for the true-scale zoom: skeleton, all muscles (context), right thigh muscles, right vastus lateralis.
 # Writes GLB (Y-up, metres) + JSON with VL centroid / principal axis computed in the same (glTF) frame. Read-only on the .blend.
 import bpy, re, sys, bmesh, json, mathutils
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from check_atlas_lock import require_blend
+require_blend(bpy.data.filepath)
 out_glb, out_json = sys.argv[-2], sys.argv[-1]
 objs = [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) > 0 and re.search(r'\.(l|r)$|^[^.]+$', o.name)]
 def tree(prefix):

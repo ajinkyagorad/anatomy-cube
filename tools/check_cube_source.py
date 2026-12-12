@@ -2,6 +2,7 @@
 import ast
 import json
 import re
+from check_atlas_lock import manifest as atlas_manifest
 from hormone_lessons import lessons, speeds, ROOT
 from treatment_lessons import lessons as treatments
 
@@ -13,6 +14,15 @@ def require(condition, message):
 
 def main():
     directory = ROOT / 'unity/Assets/Anatomy/Scripts'
+    pins = atlas_manifest()
+    require(sum(name.endswith('.chk') for name in pins) == 30, 'Missing atlas banks')
+    build = (ROOT / 'unity/Assets/ServerBuild/Editor/ServerBuild.cs').read_text()
+    require('CubeAtlasLock.Verify(' in build, 'Missing build-time atlas verification')
+    credits = (directory / 'AnatomyCubeExtras.cs').read_text()
+    for credit in ('7 Aug 2026', 'ee50ea9f', 'Kousaku Okubo', 'CC BY-SA 2.1 Japan',
+                   'Winkler', 'CC BY-SA 3.0', 'HuBMAP', 'CC BY 4.0',
+                   'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International'):
+        require(credit in credits, 'Missing model credit ' + credit)
     catalogue = ast.parse((ROOT / 'tools/film_catalogue.py').read_text())
     listed = next(ast.literal_eval(n.value) for n in catalogue.body
                   if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'LISTED')
