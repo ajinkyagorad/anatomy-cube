@@ -59,6 +59,7 @@ namespace Anatomy
             public string Caption;
             public float Tail = 0.6f;    // seconds the activation lingers after End
             public string Say;           // narration: spoken, and shown while the step runs
+            public int SignalRole;
             public float VoiceLength;    // 1x narration length in seconds (0 = none or unknown)
             public float Dim = -1f;      // overrides the sequence's dimming while it runs
             public string Callout;
@@ -216,7 +217,7 @@ namespace Anatomy
             public float squeeze; public float[] shift; public bool pulse; public string flow; public float tail = 0.6f; public string say;
             public string effect; public float rate = -1, speed = -1, amplitude = -999, width = -1, dim = -1, turn = -999;
             public string ghost; public string callout; public string side; public LensDto lens; public StimDto stimulus; public RegionDto region; public FocusDto focus; public HingeDto hinge; public float real = -1f;
-            public float phase = -1f; public string state;
+            public float phase = -1f; public string state; public string signal;
         }
         [Serializable] sealed class ScriptDto { public string schema; public string id; public string name; public string icon; public string title; public string note; public float period; public float dim = 0.7f; public string origin; public string voice; public string category; public string[] context; public StepDto[] steps; public bool zoom3; public string instrument; public float endPhase = -1f; public string group; }
 
@@ -278,6 +279,8 @@ namespace Anatomy
                     Rate = st.rate, Speed = st.speed, Width = st.width, Dim = st.dim,
                 };
                 b.JsonIndex = jsonIndex;
+                b.SignalRole = st.signal == "sense" ? 1 : st.signal == "send" ? 2 :
+                    st.signal == "act" ? 3 : st.signal == "return" ? 4 : 0;
                 b.Ghost = st.ghost == "on" || st.ghost == "off" ? st.ghost : "auto";
                 b.Squeeze = Mathf.Clamp(st.squeeze, -0.3f, 0.3f);
                 b.Pulse = st.pulse;
@@ -325,10 +328,10 @@ namespace Anatomy
             string name = AnatomyLibrary.Ascii(string.IsNullOrEmpty(d.name) ? d.id ?? "DEMO" : d.name, 40).ToUpperInvariant();
             return new Scenario
             {
-                Id = d.id, Name = name.Length > 12 ? name.Substring(0, 12) : name, Icon = string.IsNullOrEmpty(d.icon) ? "cube" : d.icon,
+                Id = d.id, Name = name.Substring(0, Math.Min(name.Length, d.category == "treatments" ? 20 : 12)), Icon = string.IsNullOrEmpty(d.icon) ? "cube" : d.icon,
                 Title = AnatomyLibrary.Ascii(d.title ?? name, 80), Note = AnatomyLibrary.Ascii(d.note ?? "", 240),
                 Period = Mathf.Max(d.period, end + 0.3f), Context = d.context, Beats = beats.ToArray(),
-                Dim = Mathf.Clamp01(d.dim), Origin = origin, Category = d.category == "hormones" ? "hormones" : d.category == "condition" ? "condition" : d.category == "senses" ? "senses" : d.category == "sensors" ? "sensors" : d.category == "implants" ? "implants" : d.category == "imaging" ? "imaging" : d.category == "surgery" ? "surgery" /* SURGERY */ : "normal", VoiceBase = string.IsNullOrEmpty(d.voice) ? null : d.voice, Zoom3 = d.zoom3,
+                Dim = Mathf.Clamp01(d.dim), Origin = origin, Category = d.category == "treatments" ? "treatments" : d.category == "hormones" ? "hormones" : d.category == "condition" ? "condition" : d.category == "senses" ? "senses" : d.category == "sensors" ? "sensors" : d.category == "implants" ? "implants" : d.category == "imaging" ? "imaging" : d.category == "surgery" ? "surgery" /* SURGERY */ : "normal", VoiceBase = string.IsNullOrEmpty(d.voice) ? null : d.voice, Zoom3 = d.zoom3,
                 Instrument = string.IsNullOrEmpty(d.instrument) ? null : d.instrument, EndPhase = d.endPhase, Group = d.group,
             };
         }
@@ -661,7 +664,7 @@ namespace Anatomy
         // The one-cycle lessons have a single mechanical timeline independent of which
         // structure currently owns the spoken highlight. JsonIndex follows the source
         // step through Narrated() and its time remapping. No frame integration on seek.
-        enum Lesson { None, Heart, Breath }
+        enum Lesson { None, Heart, Breath, Guided }
         Lesson m_Lesson;
         readonly float[] m_CueTime = new float[15];
         readonly Dictionary<int, int> m_MotionRole = new Dictionary<int, int>();
@@ -672,6 +675,30 @@ namespace Anatomy
         {
             m_Lesson = Lesson.None;
             m_MotionRole.Clear();
+            if ((s.Category == "hormones" || s.Category == "treatments") && s.Beats.Length == 5)
+            {
+                m_Lesson = Lesson.Guided;
+                for (int i=0; i<5; ++i) m_CueTime[i] = s.Beats[i].Start;
+                m_CueTime[5] = s.Period;
+                // The roles are assigned to atlas identities, never a screen object.
+                // Keep the bronchial response after the narration moves into the lung.
+                void Role(int step,int role)
+                {
+                    foreach (int id in m_BeatIds[step]) m_MotionRole[id] = role;
+                }
+                switch (s.Id)
+                {
+                    case "care-asthma": Role(0,7); Role(4,8); break;
+                    case "care-cold": Role(0,9); break;
+                    case "care-anxiety": Role(1,10); break;
+                    case "care-knee": Role(1,11); Role(3,14); break;
+                    case "care-diabetes": Role(1,11); break;
+                    case "care-pressure": Role(1,12); break;
+                    case "hormone-adrenaline": Role(2,13); break;
+                    case "hormone-epo": Role(3,8); break;
+                }
+                return;
+            }
             if (s.Id != "heartbeat" && s.Id != "breathing") return;
             int count = s.Id == "heartbeat" ? 15 : 14;
             if (s.Beats.Length != count) return;
@@ -711,6 +738,22 @@ namespace Anatomy
         public Vector4 LessonMotion(float t)
         {
             float Ease(int a, int b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(m_CueTime[a], m_CueTime[b], t));
+            if (m_Lesson == Lesson.Guided)
+            {
+                if (Current.Id == "care-knee")
+                {
+                    float bend = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(m_CueTime[3],m_CueTime[4],t));
+                    return new Vector4(bend*bend,Ease(1,2)*(1-Ease(2,3)),0,2);
+                }
+                float breathing = .5f - .5f * Mathf.Cos(t * 1.48f);
+                float relax = Ease(2,3);
+                float exertion = Ease(1,2) * (1f - Ease(3,4));
+                // A faster rhythm begins during the adrenaline response. The
+                // integrated phase avoids a jump at the change in frequency.
+                float beat = t * 1.12f + (Current.Id == "hormone-adrenaline" ?
+                    .48f * Mathf.Clamp(t - m_CueTime[2], 0, m_CueTime[4]-m_CueTime[2]) : 0);
+                return new Vector4(relax,exertion,breathing,2 + Mathf.Repeat(beat,1));
+            }
             if (m_Lesson == Lesson.Heart)
             {
                 // No change in chamber size during closed-valve pressure rise or relaxation.
@@ -740,6 +783,11 @@ namespace Anatomy
                     {
                         m_Pixels[7 * m_Width + id].a = m_Apex;
                         m_Pixels[9 * m_Width + id].b = m_Base;
+                    }
+                    if (pair.Value == 14)
+                    {
+                        var pivot=m_BeatCentre[0];
+                        m_Pixels[4*m_Width+id]=new Color(pivot.x,pivot.y,pivot.z,m_Pixels[4*m_Width+id].a);
                     }
                     if (pair.Value == 2)
                     {
@@ -832,6 +880,10 @@ namespace Anatomy
             Effect e = beat.Effect == Effect.Auto ? GroupEffect(id) : beat.Effect;
             var def = EffectDefaults[(int)e];
             float rate = beat.Rate >= 0f ? beat.Rate : def.x, speed = beat.Speed > 0f ? beat.Speed : def.y;
+            // Encode the authoring phase in the existing effect row. The same
+            // data is read by the body, normal magnifier and close-up pass.
+            if (e == Effect.Endocrine && Current.Category == "hormones")
+                rate = beat.SignalRole;
             float amp = beat.Amp > -1f ? beat.Amp : def.z, width = beat.Width > 0f ? beat.Width : def.w;
             var c = m_Centroid[id]; var o = m_BandO[b][j]; var d = m_BandD[b][j];
             float len = 1f / Mathf.Max(d.magnitude, 1e-4f);

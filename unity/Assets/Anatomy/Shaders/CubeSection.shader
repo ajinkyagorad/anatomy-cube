@@ -306,6 +306,38 @@ Shader "Anatomy/CubeSection"
                     }
                     else if (part.x == 5) b.y -= 0.015 * _LessonMotion.z;
                     else if (part.x == 6) b += float3(0.002, 0.004, 0.003) * _LessonMotion.z;
+                    // In-place changes use the same local coordinates as the
+                    // heartbeat and breathing lessons. Sizes are illustrative.
+                    else if (part.x == 7)
+                    {
+                        // Smooth-muscle relaxation restores the bronchus to
+                        // the original atlas calibre. Keep both ends attached.
+                        float3 centre = Story(o.id, 1).xyz;
+                        // Long axis fitted to this atlas right main bronchus.
+                        float3 axis = normalize(float3(.49,-.85,-.21));
+                        float3 d = b-centre;
+                        float z = dot(d,axis);
+                        float weight = 1-smoothstep(.003,.014,abs(z));
+                        b -= (d-axis*z) * (.32 * (1-_LessonMotion.x) * weight);
+                    }
+                    else if (part.x == 8) b += (b-Story(o.id,1).xyz)*.025*_LessonMotion.z;
+                    else if (part.x == 9) b += nb*.0015*(1-_LessonMotion.x);
+                    else if (part.x == 10) b.y -= .012*_LessonMotion.z;
+                    else if (part.x == 11)
+                    {
+                        float3 d = b-Story(o.id,1).xyz;
+                        float contraction = _LessonMotion.y*(.5-.5*cos(6.283185*_StoryClock*.68));
+                        b += d*float3(.025,-.03,.025)*contraction;
+                    }
+                    else if (part.x == 12 || part.x == 13)
+                        b = lerp(b,Story(o.id,1).xyz,.07*BeatCurve(frac(_LessonMotion.w)));
+                    else if (part.x == 14)
+                    {
+                        float3 pivot = Story(o.id,4).xyz;
+                        float angle = .16*_LessonMotion.x;
+                        b = pivot + Rot(b-pivot,float3(1,0,0),angle);
+                        nb = Rot(nb,float3(1,0,0),angle);
+                    }
                     o.ws = mul(_BodyLocalToWorld, float4(b, 1)).xyz;
                 }
                 else if (story && Story(o.id, 0).a > 0.5 && round(Story(o.id, 5).x) == 14)
@@ -478,9 +510,18 @@ Shader "Anatomy/CubeSection"
                         else if (eff == 14) I = 0.55;   // hinge: the moving bones lit gently
                         else if (eff == 15)
                         {
-                            // Organ contour follows the cue envelope. No extra pass, deformation or particles.
+                            // Surface recruitment follows the authored phase. These
+                            // are teaching cues, not measured concentrations.
                             endocrine = true;
-                            I = 0.50 + 0.42 * smoothstep(0.30, 0.92, rim);
+                            float q = x/L;
+                            float r = length(i.bs - r1.xyz)/L;
+                            float travel = rate == 2 ? r : (rate == 3 ? 1-r : q);
+                            float front = abs(frac(travel - trel*.37 + .5)-.5);
+                            float wave = 1-smoothstep(.018,.12,front);
+                            float recruitment = smoothstep(q-.12,q+.12,saturate(u*1.35));
+                            if (rate == 4) recruitment = 1-recruitment;
+                            I = .30 + .29*smoothstep(.30,.92,rim) + .28*recruitment + .40*wave;
+                            if (rate == 4) I *= 1-.48*smoothstep(.18,.95,u);
                         }
                         else I = max(amp, 0.3); // glow, xray
                         float m = RegionMask(i.id, i.bs);

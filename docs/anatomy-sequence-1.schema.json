@@ -1,0 +1,383 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "anatomy-sequence-1.schema.json",
+ "title": "Anatomy Cube playable sequence (anatomy-sequence/1)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "name",
+  "title",
+  "period",
+  "steps"
+ ],
+ "properties": {
+  "schema": {
+   "type": "string",
+   "enum": [
+    "anatomy-sequence/1"
+   ]
+  },
+  "id": {
+   "type": "string",
+   "description": "[a-z0-9-]"
+  },
+  "name": {
+   "type": "string",
+   "description": "ASCII, up to 12 characters for compact tiles or 20 for the wider treatment tiles"
+  },
+  "icon": {
+   "type": "string",
+   "enum": [
+    "arm",
+    "brain",
+    "cube",
+    "cycle",
+    "ear",
+    "eye",
+    "flame",
+    "hand",
+    "heart",
+    "knee",
+    "lungs",
+    "nose",
+    "spark",
+    "stomach",
+    "throat",
+    "tongue"
+   ]
+  },
+  "zoom3": { "type": "boolean" },
+  "category": {
+   "type": "string",
+   "enum": [
+    "hormones",
+    "treatments",
+    "senses",
+    "normal",
+    "condition"
+   ]
+  },
+  "title": {
+   "type": "string"
+  },
+  "note": {
+   "type": "string"
+  },
+  "period": {
+   "type": "number"
+  },
+  "dim": {
+   "type": "number"
+  },
+  "origin": {
+   "type": "string",
+   "enum": [
+    "left",
+    "right",
+    "none"
+   ]
+  },
+  "voice": {
+   "type": "string",
+   "description": "folder (relative to the inbox) with <k>.ogg narration clips"
+  },
+  "context": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "exact structure names (an exact name also matches its .r/.l halves) or '~substring'"
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "at",
+     "for",
+     "match",
+     "say"
+    ],
+    "properties": {
+     "at": {
+      "type": "number"
+     },
+     "for": {
+      "type": "number"
+     },
+     "state": { "type": "string" },
+     "match": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "exact structure names (an exact name also matches its .r/.l halves) or '~substring'"
+     },
+     "say": {
+      "type": "string",
+      "description": "one or two spoken sentences, <= 160 chars, plain ASCII, state sides"
+     },
+     "signal": { "type": "string", "enum": ["sense", "send", "act", "return"] },
+     "effect": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "beat",
+       "contract",
+       "drift",
+       "flow",
+       "glow",
+       "hinge",
+       "inflate",
+       "load",
+       "pulse",
+       "endocrine",
+       "rim",
+       "shift",
+       "spark",
+       "spikes",
+       "wave",
+       "xray"
+      ]
+     },
+     "color": {
+      "type": "string",
+      "description": "named colour (air, bile, blood, bone, cortex, food, gland, light, motor, muscle, pain, signal, sound, venous, white) or #RRGGBB"
+     },
+     "color2": {
+      "type": "string",
+      "description": "named colour (air, bile, blood, bone, cortex, food, gland, light, motor, muscle, pain, signal, sound, venous, white) or #RRGGBB"
+     },
+     "rate": {
+      "type": "number"
+     },
+     "speed": {
+      "type": "number"
+     },
+     "amplitude": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number"
+     },
+     "flow": {
+      "type": "string",
+      "enum": [
+       "up",
+       "down",
+       "auto"
+      ]
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "both",
+       "contralateral",
+       "ipsilateral",
+       "left",
+       "right"
+      ]
+     },
+     "shift": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "tail": {
+      "type": "number"
+     },
+     "dim": {
+      "type": "number"
+     },
+     "callout": {
+      "type": "string",
+      "description": "<= 48 chars; also names a stage the atlas has no mesh for"
+     },
+     "ghost": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "on",
+       "off"
+      ]
+     },
+     "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "a local highlight on the step's first structure",
+      "properties": {
+       "point": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "description": "[x,y,z] body metres"
+       },
+       "axis": {
+        "type": "string",
+        "enum": [
+         "x",
+         "y",
+         "z"
+        ]
+       },
+       "t": {
+        "type": "number",
+        "description": "0..1 along the axis: top->bottom (y), right->left (x), front->back (z)"
+       },
+       "radius": {
+        "type": "number"
+       },
+       "falloff": {
+        "type": "number"
+       }
+      }
+     },
+     "real": {
+      "type": "number",
+      "minimum": 0,
+      "description": "when this stage really happens in the body, seconds after the stimulus (approximate, from physiology): shown as a real-time clock and timing plot"
+     },
+     "hinge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "pivot",
+       "angle"
+      ],
+      "description": "turn this step's structures rigidly about a joint: pivot = a structure whose centre is the joint (e.g. Articular capsule of elbow joint.r), axis = body-space unit axis (x = left-right), angle in degrees (negative x = flexion forward)",
+      "properties": {
+       "pivot": {
+        "type": "string"
+       },
+       "axis": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "angle": {
+        "type": "number"
+       }
+      }
+     },
+     "focus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "structure"
+      ],
+      "properties": {
+       "structure": {
+        "type": "string"
+       },
+       "zoom": {
+        "type": "number"
+       },
+       "isolate": {
+        "type": "boolean"
+       }
+      }
+     },
+     "lens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "shape": {
+        "type": "string",
+        "enum": [
+         "box",
+         "dodecahedron",
+         "hexagon",
+         "octahedron",
+         "slice",
+         "sphere"
+        ]
+       },
+       "style": {
+        "type": "string",
+        "enum": [
+         "cel",
+         "clay",
+         "contour",
+         "depth",
+         "glass",
+         "hologram",
+         "ink",
+         "normals",
+         "section",
+         "slices",
+         "solid",
+         "x-ray"
+        ]
+       },
+       "focus": {
+        "type": "string"
+       },
+       "size": {
+        "type": "number"
+       }
+      }
+     },
+     "turn": {
+      "type": "number"
+     },
+     "stimulus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "to"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "rays",
+         "wave",
+         "particles"
+        ]
+       },
+       "to": {
+        "type": "string"
+       },
+       "via": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string",
+        "enum": [
+         "front",
+         "back",
+         "left",
+         "right",
+         "above",
+         "below"
+        ]
+       },
+       "distance": {
+        "type": "number"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "color": {
+        "type": "string",
+        "description": "named colour (air, bile, blood, bone, cortex, food, gland, light, motor, muscle, pain, signal, sound, venous, white) or #RRGGBB"
+       },
+       "speed": {
+        "type": "number"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

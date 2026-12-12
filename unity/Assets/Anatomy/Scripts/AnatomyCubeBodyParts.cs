@@ -161,6 +161,10 @@ namespace Anatomy
             m_CapValid = false;
         }
 
-        void OnDestroy() { if (m_PartsShell != null) ReleaseParts(); }
+        void OnDestroy()
+        {
+            if (m_TreatmentView != null) Destroy(m_TreatmentView.Mesh);
+            if (m_PartsShell != null) ReleaseParts();
+        }
     }
 }

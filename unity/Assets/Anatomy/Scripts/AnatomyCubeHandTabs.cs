@@ -22,6 +22,7 @@ namespace Anatomy
         void SetHandPage(int p)
         {
             if (p == HandBody) p = HandLens;
+            if (TreatmentPlaying && p != HandTreatments && p != HandHelp) StopStory();
             if (HormonePlaying && p != HandHormones && p != HandHelp) StopStory();
             // 0.2.63: on the main panel as on the wrist, leaving CELLULAR (for a tab other than ?) ends the film and the body map.
             // (On the wrist the per-frame rule in CellUpdateUi / CellMapFrame does it; the main panel stays up, so here it is the press.)
@@ -65,8 +66,9 @@ namespace Anatomy
             T(m_HandMenu.Add("HORMONES", -0.104f, y, 0.116f, OpenHormones,
                 () => m_HandMenu.CurrentPage == HandHormones, null, 0.028f, Tb, "pituitary"),
                 "Follow signals between glands and organs, then open a related cellular film.");
-            m_HandMenu.LiveLabel(() => m_HormoneReady ? "GLANDS   /   TARGETS   /   FEEDBACK" : "Loading hormone library",
-                0.059f, y, 0.197f, 0.0072f, AnatomyCubeMenu.CubeGlass.SubInk);
+            T(m_HandMenu.Add("TREATMENTS", 0.059f, y, 0.191f, OpenTreatments,
+                () => m_HandMenu.CurrentPage == HandTreatments, null, 0.028f, Tb, "condition"),
+                "Follow symptoms, care and medicine with animated 3D comparisons.");
             return y - 0.03f;
         }
 
@@ -193,7 +195,7 @@ namespace Anatomy
             foreach (var sc0 in m_Scenarios)
             {
                 var sc = sc0; int k = m_Scenarios.IndexOf(sc);
-                if (sc.Category == "hormones" || sc.Category == "sensors" || sc.Category == "implants" || sc.Category == "imaging" || sc.Category == "surgery" /* SURGERY */) continue;   // they have their own tab (AnatomyCubeVitals)
+                if (sc.Category == "hormones" || sc.Category == "treatments" || sc.Category == "sensors" || sc.Category == "implants" || sc.Category == "imaging" || sc.Category == "surgery" /* SURGERY */) continue;   // they have their own tab (AnatomyCubeVitals)
                 if (sc.Category != cat)
                 {
                     if (col != 0) { y -= 0.031f; col = 0; }

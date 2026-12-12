@@ -85,8 +85,9 @@ namespace Anatomy
         {
             if (m_Scenarios.Count == 0) return;
             int i = m_StorySource != null ? m_Scenarios.IndexOf(m_StorySource) : m_LastStory;
+            if (TreatmentPlaying && m_Treatments.Count > 0) { PlayTreatment((m_TreatmentSlot + 1) % m_Treatments.Count); return; }
             if (HormonePlaying) { PlayHormone((m_HormoneSelection + 1) % m_Hormones.Count); return; }
-            if (m_Hormones.Count > 0 && (i + 1) >= m_Hormones[0]) { StartStory(0); return; }
+            if ((m_Hormones.Count > 0 && i + 1 >= m_Hormones[0]) || (m_Treatments.Count > 0 && i + 1 >= m_Treatments[0])) { StartStory(0); return; }
             StartStory((i + 1 + m_Scenarios.Count) % m_Scenarios.Count);
         }
 
@@ -301,7 +302,7 @@ namespace Anatomy
             if (!rebuild) { if (StoryPointers) UpdateCallouts(p, facing); else HideCallouts(); UpdateSteps(p, facing); UpdateStimuli(); return; }
             m_CaptionStep = k; m_CaptionNext = Time.unscaledTime + 0.2f; m_CaptionEnded = m_Story.Ended;
             string now = AnatomyLibrary.Ascii(string.Join(", ", m_Story.ActiveNames(5)), 160);
-            string cat = sc.Category == "condition" ? "\n<size=55%><color=#FFB37A>CONDITION - educational only, not medical advice</color></size>" : "";
+            string cat = sc.Category == "treatments" ? "\n<size=55%>TREATMENTS - educational examples only</size>" : sc.Category == "condition" ? "\n<size=55%><color=#FFB37A>CONDITION - educational only, not medical advice</color></size>" : "";
             string ai = sc.FromAi ? "\n<size=55%><color=#C9A6FF>AI-generated - may contain errors</color></size>" : "";
             string missing = m_Story.Missing.Count > 0 ? $"\n<size=52%><color=#FFC34D>not included in this app: {AnatomyLibrary.Ascii(string.Join(", ", m_Story.Missing), 160)}</color></size>" : "";
             string end = m_Story.Ended ? "\n<size=70%><color=#9FE8FF>END  -  REPLAY or NEXT on the panel</color></size>" : "";

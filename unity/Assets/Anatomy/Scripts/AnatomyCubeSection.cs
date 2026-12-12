@@ -154,9 +154,11 @@ namespace Anatomy
         readonly List<SystemData> m_Mid = new List<SystemData>();
         // Endocrine lessons use a small set of exact targets. Choose the tier before
         // building the chunk list and keep it stable until every draw is finished.
-        bool HormoneGeometry => m_StorySource?.Category == "hormones";
-        SystemData Geo(int s) => !HormoneGeometry && m_Mid.Count == m_Systems.Count && m_Mid[s].ChunkIds != null ? m_Mid[s] : m_Systems[s];
-        public bool StoryMidTier => !HormoneGeometry && m_Mid.Count == m_Systems.Count && m_Systems.Count > 0 && m_Mid[0].ChunkIds != null;
+        // RunScenario selects chunk IDs before it sets m_StoryActive. Keep
+        // the ID table and the vertex buffer on the same tier throughout.
+        bool FullDetailLesson => m_StorySource?.Category == "hormones" || m_StorySource?.Category == "treatments";
+        SystemData Geo(int s) => !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Mid[s].ChunkIds != null ? m_Mid[s] : m_Systems[s];
+        public bool StoryMidTier => !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Systems.Count > 0 && m_Mid[0].ChunkIds != null;
         readonly Material[] m_SpotMats = new Material[8];
         readonly Dictionary<int, string> m_Names = new Dictionary<int, string>();
         // Round 10 field report (67 FPS while zooming, "must be >= 71"; "not sharp any more"): sharpness is never traded -
@@ -527,7 +529,7 @@ namespace Anatomy
             if (m_Scenarios.Count == 0) m_Scenarios.AddRange(AnatomyCubeStory.All);
             // Normal function first, then conditions & disease (the menu groups them the same way).
             // SENSES, then BODY FUNCTIONS, then CONDITIONS (round 4). Stable within a group.
-            int Rank(AnatomyCubeStory.Scenario x) => x.Category == "hormones" ? 6 : x.Category == "senses" ? 0 : x.Category == "condition" ? 2 : x.Category == "sensors" ? 3 : x.Category == "implants" ? 4 : x.Category == "surgery" ? 5 /* SURGERY */ : x.Category == "imaging" ? 3 : 1;
+            int Rank(AnatomyCubeStory.Scenario x) => x.Category == "treatments" ? 7 : x.Category == "hormones" ? 6 : x.Category == "senses" ? 0 : x.Category == "condition" ? 2 : x.Category == "sensors" ? 3 : x.Category == "implants" ? 4 : x.Category == "surgery" ? 5 /* SURGERY */ : x.Category == "imaging" ? 3 : 1;
             var order = new List<AnatomyCubeStory.Scenario>(m_Scenarios);
             m_Scenarios.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : order.IndexOf(a).CompareTo(order.IndexOf(b)));
             Debug.Log($"[CubeStory] {m_Scenarios.Count} phenomena: {string.Join(", ", m_Scenarios.ConvertAll(s => s.Name))}");
@@ -547,6 +549,7 @@ namespace Anatomy
                 }
             }
             BuildHormoneLibrary();
+            BuildTreatmentLibrary();
             RebuildDemoButtons();
             BuildHandStories();   // round 9: the same sequences on the hand menu
             Debug.Log($"[CubeStory] narration: {timed} timed sentences");
@@ -940,6 +943,7 @@ namespace Anatomy
             foreach (var sc0 in m_Scenarios)
             {
                 var sc = sc0; int k = m_Scenarios.IndexOf(sc);
+                if (sc.Category == "treatments") continue;
                 if (sc.Category != cat)
                 {
                     if (col != 0) { y -= 0.031f; col = 0; }
@@ -1527,8 +1531,10 @@ namespace Anatomy
             if (StoryGroupsReady) { GroupDrawOrder(); for (int k = 0; k < m_StoryGroups.Count; k++) if (m_GroupLive[k]) m_StoryLiveWant += m_StoryGroups[k].Tris; }
             else for (int k = 0; k < m_StoryMeshes.Count; k++) if (k < m_StoryLiveChunk.Length && m_StoryLiveChunk[k]) m_StoryLiveWant += m_StoryMeshes[k].tris;
             if (see) m_StoryLiveWant += m_StoryLiveWant / 4;
+            int detail = PrepareTissueDetail();
+            int detailReserve = detail * (StoryZoomed ? (StoryZoomMode == 3 ? 3 : 2) : 1);
             // 3 % kept back (round 8): with the skeleton kept, TOUCH / SMELL / DIGESTION landed at 301k of 300k.
-            float cap = Mathf.Max(60000f, m_Governor.Budget * 0.97f - m_ContextTris) * (m_StoryThin >= 4 ? 0.6f : 1f);
+            float cap = Mathf.Max(60000f, m_Governor.Budget * 0.97f - m_ContextTris - detailReserve) * (m_StoryThin >= 4 ? 0.6f : 1f);
             // Round 11: the boxes redraw their regions, inside the same budget - with boxes shown the body's resting parts get
             // 60 % of it and the boxes the rest (lit parts always draw in the body).
             // Round 12 (owner: "on the second level even the mesh is half rendered ... patches missing"): the boxes are what you
@@ -1585,7 +1591,10 @@ namespace Anatomy
                     total += tris / 2;   // vertex-bound only: counted at half
                 }
             }
-            m_StoryTris = total; m_SubmittedTris = total; m_Draws = StoryGroupsReady ? StoryDraws : m_StoryMeshes.Count;
+            int tissueDraws = detail > 0 ? DrawTissueDetail(body2world) : 0;
+            total += detail * tissueDraws;
+            m_StoryTris = total; m_SubmittedTris = total;
+            m_Draws = (StoryGroupsReady ? StoryDraws : m_StoryMeshes.Count) + tissueDraws;
             DrawBeams();
         }
 

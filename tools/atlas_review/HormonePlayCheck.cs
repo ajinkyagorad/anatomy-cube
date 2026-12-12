@@ -12,6 +12,7 @@ public static class HormonePlayCheck
     const string Key = "CubeTest.Hormone";
     static double deadline;
     static int step, cue, lesson, frames;
+    static bool treatments;
     static string path;
     static HormonePlayCheck()
     {
@@ -29,7 +30,7 @@ public static class HormonePlayCheck
         SessionState.SetBool(Key,true);
         EditorApplication.EnterPlaymode();
     }
-    static void Capture(AnatomyCubeMenu menu)
+    static void Capture(AnatomyCubeMenu menu, string name)
     {
         var t=menu.transform;
         var pos=t.position;var rot=t.rotation;var scale=t.localScale;
@@ -49,7 +50,7 @@ public static class HormonePlayCheck
         var prev=RenderTexture.active;RenderTexture.active=rt;
         var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
         tex.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);tex.Apply();
-        File.WriteAllBytes(path+"/menu.png",tex.EncodeToPNG());
+        File.WriteAllBytes(path+"/"+name+".png",tex.EncodeToPNG());
         RenderTexture.active=prev;cam.targetTexture=null;rt.Release();
         UnityEngine.Object.Destroy(cam.gameObject);UnityEngine.Object.Destroy(tex);UnityEngine.Object.Destroy(rt);
         t.SetPositionAndRotation(pos,rot);t.localScale=scale;menu.gameObject.SetActive(active);
@@ -69,16 +70,20 @@ public static class HormonePlayCheck
                 if (b==null) throw new Exception("button not found "+title+" on "+menu.CurrentPage);
                 b.Click();
             }
-            const int page=AnatomyCubeSection.HandHormones;
-            var ids=cube.Scenarios.Where(s=>s.Category=="hormones").ToArray();
+            int page=treatments ? AnatomyCubeSection.HandTreatments : AnatomyCubeSection.HandHormones;
+            var ids=cube.Scenarios.Where(s=>s.Category==(treatments?"treatments":"hormones")).ToArray();
             if(step==0){
-                Press("HORMONES");
-                if(menu.CurrentPage!=page||ids.Length!=12||cube.Scenarios.Count!=67)throw new Exception("menu count");
+                // No tracked wrist is present in batch mode. A hidden menu
+                // accepts callbacks but Unity skips child LateUpdate methods.
+                typeof(AnatomyCubeSection).GetProperty("m_HandPreview",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(cube,true);
+                menu.gameObject.SetActive(true);
+                Press(treatments?"TREATMENTS":"HORMONES");
+                if(menu.CurrentPage!=page||ids.Length!=(treatments?10:12)||cube.Scenarios.Count!=77)throw new Exception("menu count");
                 var items=menu.Buttons.Where(b=>b.Page==page || b.Page<0).ToArray();
                 foreach(var b in items)foreach(var c in items)
                     if(c!=b && b.Rect.Overlaps(c.Rect))throw new Exception($"overlap {b.Text} {c.Text}");
-                Debug.Log($"PASS Hormones tab {items.Length} buttons, {ids.Length} lessons, height {menu.PageHeight[page]}");
-                File.WriteAllText(path+"/samples.csv","lesson,step,triangles,context_triangles,draws,budget,dropped\n");
+                Debug.Log($"PASS page {page} {items.Length} buttons, {ids.Length} lessons, height {menu.PageHeight[page]}");
+                if(!treatments)File.WriteAllText(path+"/samples.csv","lesson,step,triangles,context_triangles,draws,budget,dropped\n");
                 step=1;
             }else if(step==1){
                 Press(ids[lesson].Name=="PTH"?"PARATHYROID":ids[lesson].Name=="EPO"?"ERYTHROPOIETIN":ids[lesson].Name);
@@ -91,10 +96,28 @@ public static class HormonePlayCheck
                 if(clips==null || clips.Count(x=>x!=null)!=5)throw new Exception("clips "+ids[lesson].Id);
                 Press("STEP "+(cue+1));
                 if(cube.Story.StepAt(cube.Story.Clock)!=cue)throw new Exception("seek");
+                // Verify both libraries keep rendering after the wrist or main panel closes.
+                if (cue==2)menu.gameObject.SetActive(false);
                 cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
                 frames=Time.frameCount+12; step=3;
             }else if(step==3){
-                if(lesson==0 && cue==1)Capture(menu);
+                if(!treatments && lesson==0 && cue==1)Capture(menu,"menu");
+                if(cue==2 && menu.gameObject.activeSelf)throw new Exception("expected hidden panel");
+                if(cue==2)menu.gameObject.SetActive(true);
+                var motion=cube.Story.LessonMotion(cube.Story.Clock);
+                if (motion.w < 2) throw new Exception("Missing in-body timeline");
+                if (!treatments && cube.Story.StepBeat(cue).SignalRole==0) throw new Exception("Missing hormone phase");
+                if (menu.GetComponentsInChildren<MeshFilter>(true).Any(m=>m.sharedMesh!=null && m.sharedMesh.name=="Active anatomy tissue"))
+                    throw new Exception("Anatomical detail parented to menu");
+                int site=Get<int>("tissueTarget");
+                if(site!=0) {
+                    var attached=cube.Story.BeatIds(cube.Story.StepBeatIndex(cue));
+                    if(!attached.Contains(site))throw new Exception("Tissue attached to wrong site");
+                }
+                File.AppendAllText(path+"/models.csv",$"{ids[lesson].Id},{cue},{site},{motion.x},{motion.y},{motion.z},{motion.w}\n");
+                if (cube.StoryDropped != 0 || cube.SubmittedTriangles+cube.ContextTriangles>cube.TriangleBudget)
+                    throw new Exception("Lesson exceeded geometry budget "+ids[lesson].Id+" step "+cue);
+                if(treatments && cue==3 && lesson==2)Capture(menu,"controls");
                 if(cube.StoryMidTier)throw new Exception("lower tier");
                 string line=$"{ids[lesson].Id},{cue+1},{cube.SubmittedTriangles},{cube.ContextTriangles},{cube.Draws},{cube.TriangleBudget},{cube.StoryDropped}";
                 File.AppendAllText(path+"/samples.csv",line+"\n");
@@ -104,7 +127,13 @@ public static class HormonePlayCheck
                     Press("REPLAY");Press("STOP");
                     if(cube.StoryActive)throw new Exception("stop");
                     Debug.Log($"PASS {ids[lesson].Id} audio and 5 organ jumps");
-                    cue=0; step=++lesson==ids.Length ? 4 : 1;
+                    cue=0;
+                    if(++lesson<ids.Length)step=1;
+                    else if(!treatments){treatments=true;lesson=0;step=0;}
+                    else {
+                        Press("HORMONES"); treatments=false;step=4;
+
+                    }
                 }
             }else if(step==4){
                 Press("VASOPRESSIN"); Press("RELATED");

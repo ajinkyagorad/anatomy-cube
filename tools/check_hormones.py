@@ -1,9 +1,10 @@
-"""Check the staged endocrine library against catalogue, body map, timing and mesh data."""
+"""Check the staged hormone and treatment libraries against catalogue, body map, timing and mesh data."""
 import ast, csv, json, re, sys, struct
 from pathlib import Path
 import numpy as np
 from audit_included_films import duration
 from hormone_lessons import lessons, speeds, ROOT
+from treatment_lessons import lessons as treatments
 
 data=ROOT/'unity/Assets/StreamingAssets/anatomy-cube'
 scripts=ROOT/'unity/Assets/Anatomy/Scripts'
@@ -78,16 +79,18 @@ def audit(tsv, output):
     rows={}
     with tsv.open() as f:
         for cue in csv.reader(f,delimiter='\t'):
-            if cue[0].startswith('hormone-'): rows[cue[0],int(cue[1])]=cue
+            if cue[0].startswith(('hormone-', 'care-')): rows[cue[0],int(cue[1])]=cue
     total=0;worst=0;size=0;clips=0
     with output.open('w') as stream:
         writer=csv.writer(stream)
         writer.writerow(['lesson','step','start_s','site','anatomy_ids','vertices','triangles','caption'])
-        for key,name,title,icon,ref,steps in lessons:
-            uid='hormone-'+key
+        combined = [('hormones', 'hormone-'+row[0], row[-1]) for row in lessons]
+        combined += [('treatments', 'care-'+row[0], row[-1]) for row in treatments]
+        assert len(rows)==len(combined)*5
+        for category,uid,steps in combined:
             assert index.count(uid+'.json')==1
             script=json.loads((data/'phenomena'/(uid+'.json')).read_text())
-            assert script['category']=='hormones' and len(script['steps'])==5
+            assert script['category']==category and len(script['steps'])==5
             v=data/'voice'/uid
             times=json.loads((v/'durations.json').read_text())['seconds']
             assert len(times)==len(steps)==5
@@ -96,6 +99,7 @@ def audit(tsv, output):
                 cue=rows[uid,i]
                 ids=list(map(int,cue[5].split(',')))
                 assert ids and all(counts[1,j]>0 for j in ids) and cue[4]=='Endocrine'
+                if category=='hormones': assert steps[i][0]==step['signal']
                 assert steps[i][2]==step['say']==cue[7]
                 assert abs(float(cue[6])-times[i])<.001
                 writer.writerow([uid,i+1,round(float(cue[2]),3),step['state'],cue[5],*counts[:,ids].sum(axis=1),step['say']])

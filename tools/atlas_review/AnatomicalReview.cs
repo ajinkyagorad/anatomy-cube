@@ -124,14 +124,15 @@ public partial class AnatomyCubeSection {
    if(Array.IndexOf(HeldBack,Path.GetFileNameWithoutExtension(file))>=0)continue;
    var sc=AnatomyCubeStory.Parse(File.ReadAllText(root+"/phenomena/"+file),out string err);
    if(sc==null)throw new Exception(err);
-   bool hormone=sc.Id.StartsWith("hormone-");
-   if(hormone && (sc.Category!="hormones" || sc.Beats.Length!=5 || AnatomyCubeStory.s_ParseWarnings.Count!=0))throw new Exception("parse failed "+sc.Id);
+   bool treatment=sc.Id.StartsWith("care-");
+   bool guidedLesson=treatment || sc.Id.StartsWith("hormone-");
+   if(guidedLesson && (sc.Category!=(treatment?"treatments":"hormones") || sc.Beats.Length!=5 || AnatomyCubeStory.s_ParseWarnings.Count!=0))throw new Exception("parse failed "+sc.Id);
    var lens=JsonUtility.FromJson<DurationsDto>(File.ReadAllText(root+"/voice/"+sc.Id+"/durations.json")).seconds;
    foreach(var b in sc.Beats)if(b.JsonIndex<lens.Length)b.VoiceLength=lens[b.JsonIndex];
    var nar=AnatomyCubeStory.Narrated(sc);story.Begin(nar,cube.m_Names);
    for(int i=0;i<nar.Beats.Length;i++){
     var b=nar.Beats[i]; story.Seek(b.Start);
-    if(hormone){
+    if(guidedLesson){
      if(story.Missing.Count>0||story.BeatIds(i).Count<1||b.VoiceLength<=0||b.Effect!=AnatomyCubeStory.Effect.Endocrine)
        throw new Exception("bad cue "+sc.Id+" "+i+" "+string.Join(",",story.Missing));
      {
@@ -139,7 +140,8 @@ public partial class AnatomyCubeSection {
       var keep=new HashSet<int>(story.BeatIds(i));
       Vector3 lo=Vector3.one*99f,hi=-lo;
       foreach(int id in keep) {lo=Vector3.Min(lo,r.min[id]);hi=Vector3.Max(hi,r.max[id]);}
-      cube.RenderAudit(keep,output+"/"+sc.Id+i+".png",(lo+hi)*.5f,Math.Max(.009f,Math.Max((hi-lo).x,(hi-lo).y)*.62f),true);
+      if(i==2 && (sc.Id=="care-asthma" || sc.Id=="hormone-insulin"))
+       cube.RenderAudit(keep,output+"/"+sc.Id+i+".png",(lo+hi)*.5f,Math.Max(.009f,Math.Max((hi-lo).x,(hi-lo).y)*.62f),true);
      }
     }
     log.WriteLine($"{sc.Id}\t{b.JsonIndex}\t{b.Start}\t{b.End}\t{b.Effect}\t{string.Join(",",story.BeatIds(i))}\t{b.VoiceLength}\t{b.Say}");

@@ -113,7 +113,7 @@ def encode(task):
                     '-c:a','libvorbis','-q:a','3',str(out/f'{i}.ogg')], check=True)
 
 
-def main():
+def generate(lessons, category, prefix, sites, note):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path, help='Private speech cache, outside the project')
     parser.add_argument('--output', type=Path, default=ROOT/'unity/Assets/StreamingAssets/anatomy-cube')
@@ -132,18 +132,21 @@ def main():
     manifest=json.loads(index.read_text()) if index.exists() else {'schema':'anatomy-sequence/1','files':[]}
     tasks=[]
     for key,name,title,icon,ref,steps in lessons:
-        uid='hormone-'+key
+        uid=prefix+key
         voice=out/'voice'/uid
         voice.mkdir(parents=True,exist_ok=True)
-        url=('https://www.ncbi.nlm.nih.gov/books/' if ref.startswith('NBK') else 'https://pubmed.ncbi.nlm.nih.gov/')+ref+'/'
-        story=dict(schema='anatomy-sequence/1',id=uid,name=name,title=title,icon=icon,category='hormones',
-                   note='Organ locations illustrate the sequence. Colour marks the active site. Cell types and timing are simplified. '+url,
+        url=ref if ref.startswith('https://') else ('https://www.ncbi.nlm.nih.gov/books/' if ref.startswith('NBK') else 'https://pubmed.ncbi.nlm.nih.gov/')+ref+'/'
+        story=dict(schema='anatomy-sequence/1',id=uid,name=name,title=title,icon=icon,category=category,
+                   note=note+' '+url,
                    period=2.4*len(steps),dim=0.68,origin='none',zoom3=True,steps=[])
+        if uid == 'care-asthma':
+            story['context']=['Trachea','Left main bronchus','Intermediate bronchus.r','~lobar bronchus']
         seconds=[]
         for i,(role,target,text) in enumerate(steps):
             assert text.isascii() and len(text)<=160
             cue={'at':round(2.4*i,2),'for':2.4,'tail':0.55,'match':target.split('|'),'side':'both',
                  'state':sites[target],'say':text,'effect':'endocrine','color':colours[role]}
+            if category=='hormones': cue['signal']=role
             story['steps'].append(cue)
             src=cache/f'{key}-{i}.wav'
             with wave.open(str(src)) as wav:
@@ -155,7 +158,7 @@ def main():
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(encode,tasks))
     for base in ('phenomena','voice'):
-        for item in (out/base).glob('hormone-*'):
+        for item in (out/base).glob(prefix+'*'):
             for f in [item,*item.rglob('*')]:
                 if f.name.endswith('.meta'):continue
                 meta=Path(str(f)+'.meta')
@@ -167,4 +170,6 @@ def main():
     print(len(lessons),'lessons',len(script),'spoken steps',len(tasks),'clips')
 
 
-if __name__=='__main__': main()
+if __name__=='__main__':
+    generate(lessons, 'hormones', 'hormone-', sites,
+             'Organ locations illustrate the sequence. Colour marks the active site. Cell types and timing are simplified.')

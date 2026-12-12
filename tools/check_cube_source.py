@@ -2,8 +2,8 @@
 import ast
 import json
 import re
-from pathlib import Path
 from hormone_lessons import lessons, speeds, ROOT
+from treatment_lessons import lessons as treatments
 
 
 def require(condition, message):
@@ -27,17 +27,25 @@ def main():
                            re.search(r'\b' + re.escape(entry) + r'\s*=\s*"([^"]+)"', constants)[1])
     require(len(runtime) == len(set(runtime)) and set(runtime) == listed,
             'Film IDs must be unique and match the authored catalogue')
-    require(len({row[0] for row in lessons}) == len(lessons), 'Duplicate hormone lesson')
-    require(all(len(row[-1]) == 5 for row in lessons), 'Each hormone lesson needs five steps')
-    for key, *_, steps in lessons:
-        require(all(organ and caption for _, organ, caption in steps), f'Missing cue in {key}')
+    for library in (lessons, treatments):
+        require(len({row[0] for row in library}) == len(library), 'Duplicate lesson ID')
+        for key, *_, steps in library:
+            require(len(steps) == 5, f'{key} needs five steps')
+            require(all(organ and caption and caption.isascii() and len(caption) <= 160
+                        for _, organ, caption in steps), f'Invalid cue in {key}')
+    story = (directory / 'AnatomyCubeStory.cs').read_text()
+    sites = (directory / 'TreatmentCutaway.cs').read_text()
+    for key, name, *_ in treatments:
+        require(len(name) <= 20, f'Treatment label too long for {key}')
+        require(f'"care-{key}"' in sites or f'"care-{key}"' in story,
+                f'Missing in-body animation for {key}')
     packages = ROOT / 'unity/Packages'
     manifest = json.loads((packages / 'manifest.json').read_text())['dependencies']
     lock = json.loads((packages / 'packages-lock.json').read_text())['dependencies']
     for name, version in manifest.items():
         require(lock[name]['version'] == version, f'Check package lock for {name}')
-    cues = sum(len(row[-1]) for row in lessons)
-    print(f'{len(runtime)} films, {len(lessons)} hormone lessons, {cues} cues, '
+    cues = sum(len(row[-1]) for row in lessons + treatments)
+    print(f'{len(runtime)} films, {len(lessons)} hormone lessons, {len(treatments)} treatment lessons, {cues} cues, '
           f'{cues * len(speeds)} expected clips, {len(manifest)} direct packages')
 
 

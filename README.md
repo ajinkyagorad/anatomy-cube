@@ -15,9 +15,14 @@ This private repository tracks the application source, shaders, package versions
 | Explore | Inspect a system, select a structure, or switch bodies under **Explore → Body → BP3D**. Press BP3D again to return. | 3,639 primary structures and 2,234 independent BodyParts3D parts |
 | How It Works and Devices | Follow a body process or inspect an imaging, implant or surgical explanation. | 55 sequences with 476 steps |
 | Cellular | Start from the body map, choose a film and seek through its steps. | 26 narrated films at eight body sites |
-| Hormones | Choose an organ on the timeline and follow the signal, response and feedback. | 12 lessons with 60 steps and eight narration speeds |
+| Hormones | Follow a signal from gland to target and feedback. Select an organ on the timeline to revisit a step. | 12 lessons with 60 steps and eight narration speeds |
+| [Treatments](docs/Treatments.md) | Follow symptoms, care, medicine, response and limits on the body using the same viewer as How It Works. | 10 lessons with 50 steps |
 
-The last recorded production build was **0.2.80 (20081)** on 7 December 2026. It includes all 26 cellular films. Krebs ships in the APK and four required Meta content files supply the other 25 films without a separate purchase. The body switch and Hormones page are development features. Older store integration code remains in the source.
+The last recorded production build was **0.2.80 (20081)** on 7 December 2026. It includes all 26 cellular films. Krebs ships in the APK and four required Meta content files supply the other 25 films without a separate purchase. The body switch, Hormones and Treatments pages are development features. Older store integration code remains in the source.
+
+Both new libraries run in the body. The wrist and main panels contain controls and captions. The story clock drives the organ surfaces, local tissue detail and ordinary anatomy magnification, even when the controls are hidden.
+
+Start with [the treatment guide](docs/Treatments.md) to see how the original HumanBody topics map to mechanisms and clinical sources.
 
 ## Start with the code
 
@@ -27,7 +32,7 @@ Run the following from the repository root with Python 3.11 or later. This check
 python3 -B tools/check_cube_source.py
 ```
 
-It compares the film list in C# with the authored catalogue, checks hormone lesson structure and verifies direct Unity package versions. The expected counts are 26 films, 12 hormone lessons, 60 cues and 480 expected audio clips. Audio content is tested separately.
+It compares the film list in C# with the authored catalogue, checks hormone and treatment lesson structure and verifies direct Unity package versions. The expected counts are 26 films, 12 hormone lessons, 10 treatment lessons, 110 cues and 880 expected audio clips. Audio content is tested separately.
 
 | To change | Start here |
 | --- | --- |
@@ -53,6 +58,8 @@ It compares the film list in C# with the authored catalogue, checks hormone less
 | `cellular/` | Film catalogue, body-map meshes, previews, film folders and molecular assets |
 | `world/` | Environment assets used by the viewer |
 
+The [sequence schema](docs/anatomy-sequence-1.schema.json) travels with the code. Copy it to the content root when updating the full workspace. Follow the [authoring workflow](docs/Treatments.md#content-workflow) for the new narrated steps.
+
 The [Hugging Face release](https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data) contains changed anatomy meshes and a reconstruction recipe. It covers part of the content above. The app reads prepared local files. Cloning this repository does not initiate a data download.
 
 ## Validate a content build
@@ -67,7 +74,7 @@ python3 tools/check_hormones.py "$CUBE_AUDIT_DIR/stories.tsv" "$CUBE_AUDIT_DIR/c
 
 Use a separate output directory for `HormonePlayCheck.Run`. Run it in Unity batch mode without `-quit` so the Play Mode callbacks can complete. Exercise tracked hands and controllers on device separately.
 
-**Performance target** is 72 Hz, or 13.89 ms per frame. The highest weighted geometry count across 60 paused hormone steps in the Editor was 202,310 of 300,000. That count measures scene complexity. Confirm frame timing on Quest during playback, close-ups, panel interaction and transitions before claiming sustained 72 FPS.
+**Performance target** is 72 Hz, or 13.89 ms per frame. The Editor test samples every hormone and treatment cue and checks the weighted geometry budget of 300,000, including visible tissue detail and body context. That count measures scene complexity. Confirm frame timing on Quest during playback, close-ups, panel interaction and transitions before claiming sustained 72 FPS.
 
 ## Model credits and related projects
 
