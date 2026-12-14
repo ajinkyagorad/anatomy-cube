@@ -481,15 +481,18 @@ namespace Anatomy
             {
                 var rect = m_StoryLabelAreas[i];
                 float left = rect.xMin - size.x / 2f - gap, right = rect.xMax + size.x / 2f + gap;
-                Try(left, p.y); Try(right, p.y);
-                Try(left, rect.yMin - size.y / 2f - gap); Try(right, rect.yMax + size.y / 2f + gap);
-                Try(p.x, rect.yMin - size.y / 2f - gap); Try(p.x, rect.yMax + size.y / 2f + gap);
+                for (int j=0;j<4;j++)
+                {
+                    float d=(j+.75f)*size.y;
+                    Try(left,p.y+d); Try(right,p.y+d);
+                    Try(left,p.y-d); Try(right,p.y-d);
+                }
             }
             if (float.IsPositiveInfinity(cost)) return false;
             var placed = new Rect(best - size / 2f, size);
             m_StoryLabelAreas[occupied] = placed;
             text.transform.SetPositionAndRotation(cam.ViewportToWorldPoint(new Vector3(best.x, best.y, p.z)), cam.transform.rotation);
-            endpoint = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(p.x, placed.xMin, placed.xMax), Mathf.Clamp(p.y, placed.yMin, placed.yMax), p.z));
+            endpoint = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(p.x, placed.xMin, placed.xMax), best.y, p.z));
             return true;
         }
 
@@ -524,14 +527,22 @@ namespace Anatomy
             foreach (int b in m_Story.Live)
             {
                 var bt = m_Story.Current.Beats[b];
+                if (bt.Circulation && (n>0 || m_Story.Clock>bt.Start+(bt.End-bt.Start)/1.12f)) continue;
                 if (string.IsNullOrEmpty(bt.Callout) || m_Story.BeatIds(b).Count == 0 || m_Story.Clock > bt.End || n >= 3) continue;
                 var t = m_Callouts[n];
-                Vector3 target = StoryWorldBoxed(m_Story.BeatCentre(b));
+                Vector3 target = bt.Circulation ? BodyT.TransformPoint(m_Story.BoundsOf(m_Story.BeatIds(b)[0]).center)
+                    : StoryWorldBoxed(m_Story.BeatCentre(b));
                 if (t.text != bt.Callout) t.text = bt.Callout;
                 if (!StoryPlaceName(cam, target, t, occupied + n, out var end)) continue;
                 t.gameObject.SetActive(true);
                 var lr = m_Leaders[n]; lr.enabled = true;
-                lr.SetPosition(0, end); lr.SetPosition(1, target);
+                var gap=cam.transform.InverseTransformVector(end-target);
+                float d=Mathf.Min(Mathf.Abs(gap.y),Mathf.Abs(gap.x)*.85f);
+                var bend=target+cam.transform.TransformVector(new Vector3(Mathf.Sign(gap.x)*d,Mathf.Sign(gap.y)*d,0));
+                lr.positionCount=4;
+                lr.SetPosition(0,end);
+                lr.SetPosition(1,bend+cam.transform.up*(gap.y-Mathf.Sign(gap.y)*d));
+                lr.SetPosition(2,bend); lr.SetPosition(3,target);
                 lr.startColor = new Color(1f, 1f, 1f, .85f); lr.endColor = new Color(1f, 1f, 1f, .3f);
                 n++;
             }

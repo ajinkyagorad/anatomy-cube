@@ -100,8 +100,10 @@ namespace Anatomy
         /// explained are glass too, so what is inside them - the lens and retina in the eye - shows).</summary>
         public int StorySeeLevel = 3;   // round 16c (owner: "by default, have it hollow"): HOLLOW is the default
         public static readonly string[] SeeLevelNames = { "OFF", "LIGHT", "DENSE", "HOLLOW" };
-        public bool StoryHollow => StorySeeLevel == 3;
-        public bool StorySeeThrough => StorySeeLevel > 0;
+        int m_LessonSeeLevel = 2;
+        int CurrentSeeLevel => FullDetailLesson ? m_LessonSeeLevel : StorySeeLevel;
+        public bool StoryHollow => CurrentSeeLevel == 3;
+        public bool StorySeeThrough => CurrentSeeLevel > 0;
         Material m_SkinLensMat, m_RefLensMat;
         bool m_StoryGlassApplied;
         /// <summary>X-RAY THROUGH (round 11): nothing resting is drawn between the eye and the parts being explained.</summary>
@@ -156,6 +158,9 @@ namespace Anatomy
         // building the chunk list and keep it stable until every draw is finished.
         // RunScenario selects chunk IDs before it sets m_StoryActive. Keep
         // the ID table and the vertex buffer on the same tier throughout.
+        // A circulating bolus lights successive vessel groups. Do not duplicate
+        // the complete venous and arterial tree as resting glass at every cue.
+        bool CirculationLesson => m_StorySource?.Id=="hormone-vasopressin";
         bool FullDetailLesson => m_StorySource?.Category == "hormones" || m_StorySource?.Category == "treatments";
         SystemData Geo(int s) => UsingPartsLesson ? m_PartsLessonBank : !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Mid[s].ChunkIds != null ? m_Mid[s] : m_Systems[s];
         public bool StoryMidTier => !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Systems.Count > 0 && m_Mid[0].ChunkIds != null;
@@ -1500,9 +1505,9 @@ namespace Anatomy
             // Round 7 (dips to 44 FPS mid-sequence): react within 0.3 s, come back only after 4 s at speed.
             if (m_StorySlowFor > 0.3f && m_StoryThin < 4) { m_StoryThin++; m_StorySlowFor = 0f; }
             if (m_StoryFastFor > 4f && m_StoryThin > 0) { m_StoryThin--; m_StoryFastFor = 0f; }
-            bool see = (StorySeeThrough || SeeThrough[Style]) && m_StoryThin < 3;
+            bool see = (StorySeeThrough || (!FullDetailLesson && SeeThrough[Style])) && m_StoryThin < 3;
             Shader.SetGlobalFloat("_StorySeeThrough", see ? 1f : 0f);
-            Shader.SetGlobalFloat("_StorySeeLevel", StorySeeThrough ? StorySeeLevel : 1f);
+            Shader.SetGlobalFloat("_StorySeeLevel", StorySeeThrough ? CurrentSeeLevel : 1f);
             // Round 11 (owner: "the How it works view is faint: I cannot see anything there"): the ACTIVE parts are always solid
             // and bright - only the resting structures around them are glass (drawn after them, so the active parts show
             // through). They used to be glass too, behind glass skin and a glass skeleton: three veils deep.
@@ -1510,7 +1515,7 @@ namespace Anatomy
             // "even if I select hollow it shows the lung as a solid ... I'm selecting the styles, nothing affects the lung, only the
             // hologram"): every see-through STYLE (X-RAY, GLASS, HOLOGRAM, SECTION) does the same, each in its own way (shader), and
             // the glass draws front faces only - the lobes behind one another no longer stack up into a solid.
-            bool hollow = (StoryHollow || SeeThrough[Style]) && see;
+            bool hollow = (StoryHollow || (!FullDetailLesson && SeeThrough[Style])) && see;
             if (m_StoryGlassApplied != hollow)
             {
                 m_StoryGlassApplied = hollow;
@@ -1539,7 +1544,7 @@ namespace Anatomy
             else for (int k = 0; k < m_StoryMeshes.Count; k++) if (k < m_StoryLiveChunk.Length && m_StoryLiveChunk[k]) m_StoryLiveWant += m_StoryMeshes[k].tris;
             if (see) m_StoryLiveWant += m_StoryLiveWant / 4;
             int detail = PrepareTissueDetail();
-            int detailReserve = detail * (StoryZoomed ? (StoryZoomMode == 3 ? 3 : 2) : 1);
+            int detailReserve = detail;
             // 3 % kept back (round 8): with the skeleton kept, TOUCH / SMELL / DIGESTION landed at 301k of 300k.
             float cap = Mathf.Max(60000f, m_Governor.Budget * 0.97f - m_ContextTris - detailReserve) * (m_StoryThin >= 4 ? 0.6f : 1f);
             // Round 11: the boxes redraw their regions, inside the same budget - with boxes shown the body's resting parts get
@@ -1553,6 +1558,7 @@ namespace Anatomy
             // Round 16: when box 2 holds the whole local system it is what you read, so it gets 85 % (the body keeps its lit parts,
             // which always draw, and sheds the resting copies first); box 3 is small (an eye) and takes the rest.
             int boxTris = 0; float boxCap = capAll * (StoryZoomed && m_ZoomLocal ? 0.85f : 0.6f);
+            if (CirculationLesson) boxCap=Mathf.Min(boxCap, Mathf.Max(0,capAll-m_StoryLiveWant));
             if (StoryZoomed) boxTris = DrawZoomBox(boxCap * (StoryZoomMode == 3 ? (m_ZoomLocal ? 0.82f : 0.7f) : 1f));
             if (m_StoryThin < 1) boxTris += DrawSubCube(Mathf.Max(0f, boxCap - boxTris)); else { SubCubeShown = false; HideBox3(); }
             cap = Mathf.Max(0f, capAll - boxTris);
@@ -1560,6 +1566,7 @@ namespace Anatomy
             else foreach (int k in m_StoryOrder)
             {
                 var (s, i, mesh, tris) = m_StoryMeshes[k];
+                if (CirculationLesson && !m_StoryLiveChunk[k]) continue;
                 if (!m_StoryLiveChunk[k] && total + tris > cap) { m_StoryDropped += tris; continue; }
                 var m = body2world * ChunkMatrix(in Geo(s).Chunks[i]);
                 var rp = new RenderParams(m_Systems[s].Story) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer };
@@ -1601,10 +1608,11 @@ namespace Anatomy
             int tissueDraws = detail > 0 ? DrawTissueDetail(body2world) : 0;
             total += detail * tissueDraws;
             m_StoryTris = total; m_SubmittedTris = total;
-            m_Draws = (StoryGroupsReady ? StoryDraws : m_StoryMeshes.Count) + tissueDraws;
+            m_Draws = (StoryGroupsReady ? StoryDraws : m_StoryMeshes.Count) + 2*tissueDraws;
             DrawBeams();
         }
 
+        readonly HashSet<int> m_StoryLiveIds = new HashSet<int>();
         readonly List<int> m_StoryOrder = new List<int>();
         bool[] m_StoryLiveChunk = new bool[0];
         int m_StoryOrderVersion = -1, m_StoryDropped, m_StoryWant, m_StoryLiveWant;
@@ -1617,7 +1625,7 @@ namespace Anatomy
             if (m_StoryOrderVersion == m_Story.LiveVersion && m_StoryOrder.Count == m_StoryMeshes.Count) return;
             m_StoryOrderVersion = m_Story.LiveVersion;
             int n = m_StoryMeshes.Count;
-            var want = new HashSet<int>();
+            var want = m_StoryLiveIds; want.Clear();
             foreach (int b in m_Story.Live) foreach (int id in m_Story.BeatIds(b)) want.Add(id);
             var lb = m_Story.LiveBounds(out bool any);
             Vector3 c = any ? lb.center : m_Story.ShownBounds().center;

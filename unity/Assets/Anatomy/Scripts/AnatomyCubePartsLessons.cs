@@ -86,17 +86,21 @@ namespace Anatomy
             m_PartsOutline.Fast = m_Shells[1].Fast;
         }
 
+        string ActiveAtlas => CellularActive ? "Cellular film  /  authored anatomy" :
+            (BodyPartsOnly || (m_StoryActive ? UsingPartsLesson : View == PartsView))
+                ? "BodyParts3D  /  DBCLS" : "Z-Anatomy  /  7 Aug 2026";
+
         string AtlasTitle(AnatomyCubeStory.Scenario lesson)
         {
-            if (View != PartsView) return lesson.Title;
+            if (View != PartsView) return "Z-Anatomy  •  " + lesson.Title;
             bool parts = m_StorySource == lesson ? UsingPartsLesson :
                 m_PartsStory != null && PartsLessons.Contains(lesson.Id);
-            return (parts ? "BP3D  •  " : "Original  •  ") + lesson.Title;
+            return (parts ? "BodyParts3D  •  " : "Z-Anatomy  •  ") + lesson.Title;
         }
 
         void BeginAtlasLesson(AnatomyCubeStory.Scenario source, AnatomyCubeStory.Scenario run)
         {
-            tissueSites.Clear();
+            tissueTarget=0;
             m_OverlayVersion = -1;
             UsingPartsLesson = View == PartsView && m_PartsStory != null && FullDetailLesson &&
                 PartsLessons.Contains(source.Id) && m_Scenarios.Contains(source) &&
@@ -115,7 +119,43 @@ namespace Anatomy
                 m_PartsStory.End();
                 UsingPartsLesson = false;
             }
-            m_PrimaryStory.Begin(run, m_Names);
+            m_PrimaryStory.Begin(BloodRoute(run), m_Names);
+        }
+
+        // Spread the route across the already retimed release and renal cues.
+        // The extra beats have no voice, do not advance the seek marks and use
+        // vessels in the primary atlas. A renal branch is one destination of
+        // systemic flow. No line through empty space connects gland and kidney.
+        static AnatomyCubeStory.Scenario BloodRoute(AnatomyCubeStory.Scenario source)
+        {
+            if(source.Id!="hormone-vasopressin" || source.Beats.Length!=5) return source;
+            var run=(AnatomyCubeStory.Scenario)source.MemberwiseCloneScenario();
+            var parts=new List<AnatomyCubeStory.Beat>(source.Beats);
+            float start=Mathf.Lerp(source.Beats[1].Start,source.Beats[2].Start,.24f);
+            float end=Mathf.Lerp(source.Beats[2].Start,source.Beats[3].Start,.28f);
+            float dwell=(end-start)/10;
+            void Pulse(int j, string label, AnatomyCubeStory.Flow dir, params string[] names)
+            {
+                var c=j<5?new Color(.17f,.72f,.98f):new Color(1f,.42f,.23f);
+                parts.Add(new AnatomyCubeStory.Beat { Match=names, Start=start+dwell*j,
+                    End=start+dwell*(j+1.12f), Tail=.22f, Color=c,Color2=c, Circulation=true,
+                    Callout=label, Effect=AnatomyCubeStory.Effect.Flow, Direction=dir,
+                    Width=.32f, Speed=1f/Mathf.Max(.12f,dwell) });
+            }
+            var down=AnatomyCubeStory.Flow.Down;
+            var up=AnatomyCubeStory.Flow.Up;
+            Pulse(0,"Pituitary venous drainage",down,"Cavernous sinus","Inferior petrosal sinus");
+            Pulse(1,"Jugular veins",down,"Internal jugular vein");
+            Pulse(2,"Venous return",down,"Right brachiocephalic vein","Left brachiocephalic vein","Superior vena cava");
+            Pulse(3,"Right heart",down,"Right atrium","Right ventricle");
+            Pulse(4,"To the lungs",up,"Pulmonary trunk","Left pulmonary artery","Right pulmonary artery");
+            Pulse(5,"From the lungs",down,"Right superior pulmonary vein","Left superior pulmonary vein","Right inferior pulmonary vein","Left inferior pulmonary vein");
+            Pulse(6,"Left heart",down,"Left atrium","Left ventricle");
+            Pulse(7,"Systemic circulation",up,"Ascending aorta","Aortic arch");
+            Pulse(8,"Descending aorta",down,"Thoracic aorta","Abdominal aorta");
+            Pulse(9,"Renal branch",AnatomyCubeStory.Flow.Chain,"Right renal artery","Left renal artery");
+            run.Beats=parts.ToArray();
+            return run;
         }
 
         void EndAtlasLesson()
@@ -124,7 +164,7 @@ namespace Anatomy
             UsingPartsLesson = false;
             Shader.SetGlobalTexture("_AnatTex", m_AnatTex);
             Shader.SetGlobalTexture("_StoryTex", m_PrimaryStory.Texture);
-            tissueSites.Clear();
+            tissueTarget=0;
         }
     }
 }

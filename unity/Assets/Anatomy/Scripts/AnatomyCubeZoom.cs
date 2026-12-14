@@ -116,7 +116,7 @@ namespace Anatomy
                 fb = m_Story.FocusBounds(out bool any);
                 if (!any) return;   // between steps: keep framing the last one
                 float ext = Mathf.Max(fb.size.x, Mathf.Max(fb.size.y, fb.size.z)) * BodyScale;
-                want = ext < ZoomBelow;   // round 16: a long step (a spinal tract, the leg arteries) magnified ~1x was a near-empty box: it stays in the body
+                want = FullDetailLesson || ext < ZoomBelow;   // round 16: a long step (a spinal tract, the leg arteries) magnified ~1x was a near-empty box: it stays in the body
                 fb.size = Vector3.Max(fb.size, Vector3.one * (LocalMin / Mathf.Max(BodyScale, 1e-3f)));   // the neighbourhood
             }
             if (!want)
@@ -269,6 +269,7 @@ namespace Anatomy
             m_ZoomProps.SetMatrix("_SubWorldToBox", Matrix4x4.TRS(m_ZoomCentre, BodyT.rotation, m_ZoomSize * ZoomPad).inverse);
             m_Box2Drawn = true; m_Box2M = m_ZoomMatrix;   // the light beams are drawn here too, clipped to the box (round 16)
             m_Box2Clip = Matrix4x4.TRS(m_ZoomCentre, BodyT.rotation, m_ZoomSize * ZoomPad).inverse * m_ZoomMatrix.inverse;
+            if (tissueTarget!=0 && FullDetailLesson) return 0;
             if (PrepareBoxFull(m_Box2Full, m_ZoomCentreBody, ZoomHalfBody) && m_Box2Full.Tris * (StorySeeThrough ? 1.25f : 1f) <= limit)
             { m_BoxNeed += m_Box2Full.Tris; return DrawBoxFull(m_Box2Full, m_ZoomMatrix, m_ZoomProps); }
             return DrawRegion(m_ZoomCentreBody, ZoomHalfBody, m_ZoomMatrix, m_ZoomProps, limit);
@@ -364,7 +365,7 @@ namespace Anatomy
                     ref var ch = ref Geo(s).Chunks[i];
                     if (ch.Min.x > c.x + h.x || ch.Max.x < c.x - h.x || ch.Min.y > c.y + h.y || ch.Max.y < c.y - h.y || ch.Min.z > c.z + h.z || ch.Max.z < c.z - h.z) continue;
                     m_BoxNeed += t;
-                    if (tris + t > limit) { m_BoxSkipped += t; continue; }
+                    if (tris + t + (StorySeeThrough && m_Systems[s].SubGhost != null ? t/4 : 0) > limit) { m_BoxSkipped += t; continue; }
                     var rp = new RenderParams(m_Systems[s].Sub) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer, matProps = props };
                     var m = M * body * ChunkMatrix(in ch);
                     Graphics.RenderMesh(rp, mesh, 0, m);
@@ -396,6 +397,8 @@ namespace Anatomy
             m_ViewerWire.sharedMesh = m_Wires[0];
             m_ViewerWire.transform.rotation = m_ViewerSpin * BodyT.rotation;   // turns with what it shows
             Vector3 shown = m_ZoomSize * ZoomPad * StoryZoomFactor;   // a cuboid: the region's own proportions, its longest side RemoteEdge
+            bool detail=FullDetailLesson && tissueTarget!=0;
+            if(detail)shown=Vector3.one*RemoteEdge;
             m_ViewerWire.transform.localScale = shown;
             m_ViewerRenderer.sharedMaterial.color = ViewerWireColour();
             if (m_ZoomWireMat == null)
@@ -411,7 +414,8 @@ namespace Anatomy
             // the two boxes' edges, eased so a change of box slides the ends instead of jumping.
             var (a, b) = NearestCorners(m_ZoomCentre, BodyT.rotation, region, m_ZoomTarget, m_ViewerSpin * BodyT.rotation, shown);
             SlideLine(m_ZoomLine, a, b, ref m_ZoomEnds);
-            BoxLabel(ref m_Box2Label, CornerLabelAt(b, m_ZoomTarget), StoryZoomFactor < 1.05f ? "" : $"x{StoryZoomFactor:F1}", ZoomWhite);
+            var labelAt = detail ? m_ZoomTarget+Vector3.up*(RemoteEdge*.5f+.075f) : CornerLabelAt(b, m_ZoomTarget);
+            BoxLabel(ref m_Box2Label, labelAt, detail ? tissueCaption : StoryZoomFactor < 1.05f ? "" : $"x{StoryZoomFactor:F1}", ZoomWhite);
         }
 
         LineRenderer LinkLine(string name)
@@ -432,7 +436,15 @@ namespace Anatomy
         static void SlideLine(LineRenderer lr, Vector3 a, Vector3 b, ref (Vector3 a, Vector3 b, bool on) ends)
         {
             ends = (a, b, true);
-            lr.SetPosition(0, a); lr.SetPosition(1, b);
+            var cam=Camera.main;
+            if(cam==null){lr.positionCount=2;lr.SetPosition(0,a);lr.SetPosition(1,b);return;}
+            var eye=cam.transform;
+            var diff=eye.InverseTransformVector(b-a);
+            float run=Mathf.Min(Mathf.Abs(diff.x),Mathf.Abs(diff.y));
+            var bend=eye.TransformVector(new Vector3(Mathf.Sign(diff.x)*run,Mathf.Sign(diff.y)*run,
+                diff.z*run/Mathf.Max(.001f,Mathf.Max(Mathf.Abs(diff.x),Mathf.Abs(diff.y)))));
+            lr.positionCount=3;
+            lr.SetPosition(0,a);lr.SetPosition(1,a+bend);lr.SetPosition(2,b);
         }
 
 
@@ -526,7 +538,7 @@ namespace Anatomy
         int DrawSubCube(float limit)
         {
             SubCubeShown = false;
-            bool off = !m_StoryActive || Remote || StoryZoomMode == 1 || StoryZoomMode == 2;
+            bool off = (FullDetailLesson && tissueTarget!=0) || !m_StoryActive || Remote || StoryZoomMode == 1 || StoryZoomMode == 2;
             Bounds lb = default; bool any = false;
             if (!off && m_Lab != null && (VitalsLive || m_Lab.BoxesAlways)) any = m_Lab.LiveBoxes(out _, out lb, out bool show3) && show3;   // fixed while live
             else if (!off) lb = m_Story.FocusBounds(out any, true);
@@ -599,7 +611,7 @@ namespace Anatomy
             if (m_VideoMode) { l.gameObject.SetActive(false); return; }
             l.gameObject.SetActive(true);
             if (l.text != text) l.text = text;
-            l.fontSize = 8f;
+            l.fontSize = text.Length>12 ? 14f : 9f;
             l.color = new Color(c.r, c.g, c.b, 0.9f);
             l.transform.position = at;
             var cam = Camera.main;

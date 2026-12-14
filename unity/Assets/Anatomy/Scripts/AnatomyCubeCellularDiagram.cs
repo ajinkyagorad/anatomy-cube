@@ -425,7 +425,7 @@ namespace Anatomy
             float A = d.Aspect, W = Mathf.Min(0.42f, 0.6f / A), Hh = W * A; p.W = W; p.Hh = Hh;
             float H = CellHalf;
             var root = new GameObject("Cellular diagram " + film.Id).transform; root.SetParent(m_CellUi, false);
-            root.localPosition = new Vector3(H + 0.31f, 0.28f - Hh * 0.5f, -H * 0.5f); root.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            root.localPosition = new Vector3(H + 0.51f, 0.28f - Hh * 0.5f, -H * 0.5f); root.localRotation = Quaternion.Euler(0f, 30f, 0f);
             p.Root = root;
             p.Glass = CellGlass(root, "diagram back", new Vector3(0, 0, 0.001f), new Vector2(W, Hh));
             // (frame budget, 18 Nov: the region fills are drawn by the glass itself, in the same pixel - Anatomy/DiagramGlass - and

@@ -11,7 +11,7 @@ public static class HormonePlayCheck
 {
     const string Key = "CubeTest.Hormone";
     static double deadline;
-    static int step, cue, lesson, frames, filmIndex;
+    static int step, cue, lesson, frames, filmIndex, flow;
     static bool treatments, requested, spot, cuts;
     static bool Parts => Environment.GetEnvironmentVariable("CUBE_AUDIT_BP") == "1";
     static readonly string[] ExpectedParts = {
@@ -144,6 +144,63 @@ public static class HormonePlayCheck
                 cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
                 frames=Time.frameCount+12; step=3;
             }else if(step==3){
+                if(ids[lesson].Id=="hormone-vasopressin" && cue==1 && flow<=20){
+                    var stages=cube.Story.Current.Beats.Where(b=>b.Circulation).ToArray();
+                    if(flow>0){
+                        Debug.Log($"[Blood] stage {flow} {cube.SubmittedTriangles}+{cube.ContextTriangles} dropped {cube.StoryDropped}");
+                        if(cube.StoryDropped!=0 || cube.SubmittedTriangles+cube.ContextTriangles>cube.TriangleBudget || cube.StoryMidTier)
+                            throw new Exception("Transit over budget "+flow);
+                    }
+                    if(flow<20){
+                        var b=stages[flow/2];
+                        cube.SeekStory(Mathf.Lerp(b.Start,b.End,(flow++%2==0)?.04f:.5f));
+                    }else{
+                        flow++;
+                        cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
+                    }
+                    frames=Time.frameCount+12;return;
+                }
+
+                string id=ids[lesson].Id;
+                if(id=="hormone-vasopressin" && cue==1){
+                    var route=cube.Story.Current.Beats;
+                    int count=0;
+                    for(int i=0;i<route.Length;i++)
+                        if(route[i].Circulation){
+                            if(cube.Story.BeatIds(i).Count==0) throw new Exception("Unmapped circulation beat "+i);
+                            count++;
+                        }
+                    if(count!=10)throw new Exception("Unexpected route count "+count);
+                    Debug.Log("PASS 10 circulation stages");
+                }
+                if ((id=="hormone-insulin" && cue<=3)||(id=="care-cold" && (cue==0||cue==3))||(id=="hormone-vasopressin" && (cue==1||cue==3))||(id=="care-flu" && cue==2)||(id=="care-coronary" && cue==0)) {
+                    var cam=Camera.main; var perf=GameObject.Find("Perf HUD"); if(perf!=null) perf.SetActive(false);
+                    var body=cube.BodyAnchor;
+                    var pos=cam.transform.position; var rot=cam.transform.rotation;
+                    float fov=cam.fieldOfView,aspect=cam.aspect;
+                    var bg=cam.backgroundColor;var flags=cam.clearFlags;
+                    bool open=menu.gameObject.activeSelf;
+                    menu.gameObject.SetActive(false);
+                    var center=body.TransformPoint(new Vector3(0,1.26f,0));
+                    var zoom=Get<Vector3>("m_ZoomTarget");
+                    var from=body.TransformPoint(new Vector3(-.07f,1.40f,1.40f));
+                    var look=cube.StoryZoomed?Vector3.Lerp(center,zoom,.35f):center;
+                    cam.transform.SetPositionAndRotation(from,Quaternion.LookRotation(look-from,Vector3.up));
+                    cam.fieldOfView=49;cam.aspect=1.6f;
+                    cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.049f,.077f,.12f);
+                    var rt=new RenderTexture(1440,900,24){antiAliasing=4};
+                    var old=cam.targetTexture;var prev=RenderTexture.active;
+                    cam.targetTexture=rt;cam.Render();cam.targetTexture=old;
+                    RenderTexture.active=rt;
+                    var tx=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                    tx.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0); tx.Apply();
+                    File.WriteAllBytes(path+"/"+id+cue+"-scene.png",tx.EncodeToPNG());
+                    RenderTexture.active=prev;rt.Release();UnityEngine.Object.Destroy(rt);UnityEngine.Object.Destroy(tx);
+                    cam.transform.SetPositionAndRotation(pos,rot);cam.fieldOfView=fov;cam.aspect=aspect;
+                    cam.backgroundColor=bg;cam.clearFlags=flags;
+                    menu.gameObject.SetActive(open);
+                    Debug.Log($"[SceneView] {id} zoomed={cube.StoryZoomed} eye={pos} body={center} zoom={zoom}");
+                }
                 if (cube.UsingPartsLesson) {
                     var anchored=cube.Story.BeatIds(cube.Story.StepBeatIndex(cue));
                     if (anchored.Count==0 || anchored.Any(i=>cube.Story.BoundsOf(i).size.sqrMagnitude<=0))
@@ -238,6 +295,12 @@ public static class HormonePlayCheck
                 var films=AnatomyCubeSection.CellListed;
                 if (cube.AddonPromptShown) throw new Exception("Unexpected prompt for "+films[filmIndex]);
                 if (!cube.CellularActive || cube.CellFilmId!=films[filmIndex]) return;
+                var inspected=Get<CellularFilm>("m_Cell");
+                if(inspected.RbcBase!=null && inspected.RbcBase.Length>1){
+                    var positions=inspected.RbcBase.Select(m=>(Vector3)m.GetColumn(3)).Distinct().Count();
+                    if(positions!=inspected.RbcBase.Length)throw new Exception("Red cell pile-up "+films[filmIndex]);
+                    Debug.Log($"PASS dispersed red cells {films[filmIndex]} {positions}");
+                }
                 Debug.Log("PASS standalone playback entry "+films[filmIndex]);
                 if (++filmIndex<films.Length) {
                     cube.OpenCellFilm(films[filmIndex]);
@@ -247,6 +310,77 @@ public static class HormonePlayCheck
                     if (cube.CellFetchMisses!=0) throw new Exception("Android file fallbacks "+cube.CellFetchMisses);
                     Debug.Log("PASS Android asset paths without fallback names");
                 }
+                cube.OpenCellFilm("glycolysis"); step=9;return;
+            }else if(step==9){
+                if(!cube.CellularActive||cube.CellFilmId!="glycolysis"||!cube.CellPlaying)return;
+                cube.CellPause();
+                var film=Get<CellularFilm>("m_Cell");
+                cube.CellZoom(.72f);
+                cube.CellSeek(film.Segs[2].Start+1f);
+                frames=Time.frameCount+35;step=10;return;
+            }else if(step==10 || step==11 || step==14){
+                if(Math.Abs(Get<double>("m_CellZoom")-.72)>.01)throw new Exception("Zoom was reset");
+                var cam=Camera.main;
+                var point=Get<Vector3>("m_CellBoxPos");
+                var rotation=Get<Quaternion>("m_CellBoxRot");
+                cam.transform.SetPositionAndRotation(point+rotation*new Vector3(0,.05f,-1.2f),rotation);
+                cam.fieldOfView=55;cam.aspect=1.6f;
+                cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=Color.white;
+                var rt=new RenderTexture(1440,900,24){antiAliasing=4};
+                var old=cam.targetTexture;var prev=RenderTexture.active;
+                cam.targetTexture=rt;cam.Render();cam.targetTexture=old;
+                RenderTexture.active=rt;
+                var tx=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                tx.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0); tx.Apply();
+                File.WriteAllBytes(path+"/"+(step==10?"cellular-scene.png":step==11?"blood-scene.png":"guided-blood.png"),tx.EncodeToPNG());
+                RenderTexture.active=prev;rt.Release();UnityEngine.Object.Destroy(rt);UnityEngine.Object.Destroy(tx);
+
+                var film=Get<CellularFilm>("m_Cell");
+                if(step==10){
+                    var tag=film.Labels.First(l=>l.Text=="right vastus lateralis");
+                    if(Vector3.Distance(tag.Pos,film.Halos["vl"].Pos)>.0001f) throw new Exception("Thigh target offset");
+                    Debug.Log("PASS thigh landmark and persistent zoom after seek");
+                    Debug.Log("PASS persistent zoom after seek");
+                    cube.CellSeek(film.Segs[2].Start+film.Segs[2].Dur*.94f);
+                    frames=Time.frameCount+90;step=11;return;
+                }
+                var printed=Get<Transform[]>("m_CellCaptionBack").Count(o=>o.gameObject.activeSelf);
+                Debug.Log($"[BloodCloseup] captions={printed} clock={cube.CellTime} guided={cube.CellGuided}");
+                if(step==11) {
+                    cube.CellSetGuided(true);
+                    cube.CellSeek(film.Segs[2].Start+film.Segs[2].Dur*.88f);
+                    step=14;frames=Time.frameCount+70;return;
+                }
+                cube.CellSetGuided(true);
+                if(Math.Abs(cube.CellZoomFactor-1)>.0001)throw new Exception("Guided reset");
+                cube.OpenCellFilm("beta-oxidation");step=12;return;
+            }else if(step==12 || step==13){
+                var name=step==12?"beta-oxidation":"glycogen-synthesis-liver";
+                if(!cube.CellularActive||cube.CellFilmId!=name||!cube.CellPlaying||Get<bool>("m_CellWarming"))return;
+                var film=Get<CellularFilm>("m_Cell");
+                int i=Array.FindIndex(film.Segs,k=>k.Text.Contains("shown are chosen so that you can follow them"));
+                if(i<1)throw new Exception("Count line absent");
+                var type=typeof(AnatomyCubeSection);
+                var fl=BindingFlags.NonPublic|BindingFlags.Instance;
+                type.GetField("m_SawCounts",fl).SetValue(cube,true);
+                void At(float t) {
+                    type.GetProperty("CellTime").SetValue(cube,t);
+                    type.GetMethod("CellFilmTick",fl).Invoke(cube,null);
+                }
+                float start=film.Segs[i].Start;
+                cube.CellSeek(start-.3f); At(start-.2f); At(start+.01f);
+                if(step==12){
+                    if(Get<int>("m_CellSeg")!=i || string.IsNullOrEmpty(Get<string>("m_CellScienceText")))
+                        throw new Exception("Science skipped");
+                    At(film.Segs[i].Speech+11.4f);
+                }
+                if(Get<int>("m_CellSeg")!=i+1)throw new Exception("Repeated line retained "+name);
+                cube.CellSeek(start+.1f);At(start+.1f);
+                if(Get<int>("m_CellSeg")!=i||Get<string>("m_CellScienceText")!=null)
+                    throw new Exception("Manual seek to full passage failed");
+                Debug.Log("PASS optional replay of count explanation "+name);
+                if(step==12){cube.OpenCellFilm("glycogen-synthesis-liver");step=13;return;}
+
                 Finish(0);
             }
             frames=Math.Max(frames,Time.frameCount+1);

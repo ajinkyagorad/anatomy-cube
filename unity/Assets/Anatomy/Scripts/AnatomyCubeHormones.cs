@@ -105,26 +105,19 @@ namespace Anatomy
             float y = m_HandStoriesTop;
             var action = AnatomyCubeMenu.Kind.Action;
             var choice = AnatomyCubeMenu.Kind.Choice;
-            var groups = new[] { "BLOOD SUGAR", "STRESS", "WATER + SALT", "CALCIUM + METABOLISM",
-                                 "GROWTH + REPRODUCTION", "BODY CLOCK + OXYGEN" };
             menu.Heading("HORMONES   /   " + m_Hormones.Count + " NARRATED LESSONS", y);
-            y -= 0.029f;
-            for (int i = 0; i < m_Hormones.Count; i++)
+            y -= .024f;
+            for (int i = 0; i < m_Hormones.Count; ++i)
             {
                 int slot = i;
-                int col = i % 2;
-                if (col == 0)
-                {
-                    if (i / 2 < groups.Length) menu.Heading(groups[i / 2], y);
-                    y -= 0.023f;
-                }
-                var sc = m_Scenarios[m_Hormones[slot]];
+                var sc = m_Scenarios[m_Hormones[i]];
                 var label = sc.Name == "EPO" ? "ERYTHROPOIETIN" : sc.Name == "PTH" ? "PARATHYROID" : sc.Name;
-                var b = menu.Add(label, col == 0 ? -0.079f : 0.079f, y, 0.153f, () => PlayHormone(slot),
-                    () => m_HormoneSelection == slot, null, 0.034f, AnatomyCubeMenu.Kind.Demo, HormoneIcon(sc));
+                var b = menu.Add(label, (i%3-1)*.106f, y, .102f, () => PlayHormone(slot),
+                    () => HormonePlaying && m_HormoneSelection == slot, null, .029f, AnatomyCubeMenu.Kind.Demo, HormoneIcon(sc));
                 b.Tip = sc.Title + ". Play from the beginning.";
-                if (col == 1 || i == m_Hormones.Count - 1) y -= 0.037f;
+                if (i%3==2 || i+1==m_Hormones.Count) y -= .031f;
             }
+            y -= .006f;
             menu.LiveLine(() => AtlasTitle(HormoneSelection), y, 0.010f, 0.024f);
             y -= 0.030f;
             menu.LiveLine(() => HormonePlaying ? m_Story.Caption : "Select a lesson or jump directly to an organ.",
@@ -143,22 +136,7 @@ namespace Anatomy
                     0.032f, choice), "Jump to this organ in the explanation.");
             }
             y -= 0.039f;
-            T(menu.Slider(0f, y, 0.305f, 0.013f, () => HormonePlaying ? StoryFraction : 0f,
-                f => { if (HormonePlaying) SeekFraction(f); }, StepMarks), "Drag to seek in the lesson.");
-            y -= 0.038f;
-            T(menu.Add("BACK", -0.126f, y, 0.058f, () => { if (HormonePlaying) PrevStep(); }, null, null, 0.033f, action), "Previous step.");
-            T(menu.Add("PLAY", -0.063f, y, 0.058f, () => { if (HormonePlaying) TogglePlay(); else PlayHormone(m_HormoneSelection); },
-                null, () => HormonePlaying && !m_Paused && !m_Story.Ended ? "PAUSE" : "PLAY", 0.033f, action), "Play or pause.");
-            T(menu.Add("NEXT", 0, y, 0.058f, () => { if (HormonePlaying) NextStep(); }, null, null, 0.033f, action), "Next step.");
-            T(menu.Add("REPLAY", 0.063f, y, 0.058f, () => PlayHormone(m_HormoneSelection), null, null, 0.033f, action), "Start again.");
-            T(menu.Add("STOP", 0.126f, y, 0.058f, StopStory, null, null, 0.033f, action), "Stop and keep the library open.");
-            y -= 0.038f;
-            T(menu.SwapButton(-0.137f, y, 0.03f, ToggleVoice, () => VoiceOff, "speaker", "speaker-muted"), "Narration on or off.");
-            T(menu.Slider(-0.041f, y, 0.123f, 0.011f, () => SpeedFraction, SetSpeedFraction, () => s_SpeedMarks), "Playback speed.");
-            menu.LiveLabel(() => m_HormoneSpeedLabels[m_SpeedIdx], 0.052f, y, 0.05f);
-            T(menu.Add("NAMES", 0.119f, y, 0.075f, () => StoryPointers = !StoryPointers, () => StoryPointers, null,
-                0.031f, AnatomyCubeMenu.Kind.Toggle), "Show structure names.");
-            y -= 0.033f;
+            y = BuildLessonControls(y, () => HormonePlaying, () => PlayHormone(m_HormoneSelection));
             menu.Heading("CELLULAR LIBRARY   /   VIEW", y);
             y -= 0.026f;
             T(menu.Add("RELATED", 0f, y, 0.306f, () => {
@@ -169,12 +147,38 @@ namespace Anatomy
             y -= 0.039f;
             T(menu.Add("MORE", -0.079f, y, 0.153f, () => OpenHormoneFilm(SecondFilm(HormoneSelection.Id).id),
                 null, () => SecondFilm(HormoneSelection.Id).label, 0.033f, action), "Open the companion film or cellular body map.");
-            T(menu.Add("ZOOM", 0.079f, y, 0.153f, CycleZoomMode, null, () => ZoomModeNames[StoryZoomMode],
-                0.033f, choice), "Cycle between automatic framing, body only, one box and two boxes.");
+            T(menu.Add("BODY MAP", .079f, y, .153f, () => OpenHormoneFilm(null), null, null, .033f, action), "Open the cellular library on the body.");
             AnatomyCubePanel_FitHand(HandHormones, y - 0.021f);
             menu.BakeIcons(HandHormones);
             menu.AddPage = saved;
             menu.SetPage(menu.CurrentPage);
+        }
+
+        // Both in-body libraries use the same positions and icon vocabulary as Devices and Cellular.
+        float BuildLessonControls(float y, System.Func<bool> playing, System.Action start)
+        {
+            var menu=m_HandMenu;
+            var round=AnatomyCubeMenu.Kind.Round;
+            T(menu.Slider(0, y, HandW-.04f, .018f, () => playing()?StoryFraction:0,
+                f=>{ if(playing()) SeekFraction(f); }, StepMarks), "Drag to seek between the step marks.");
+            y-=.038f;
+            T(menu.Add("PREVIOUS",-.15f,y,.03f,()=>{if(playing()) PrevStep();},null,null,.03f,round,"prev"), "Previous step.");
+            T(menu.SwapButton(-.115f,y,.03f,()=>{if(playing()) TogglePlay();else start();},
+                ()=>playing() && !m_Paused && !m_Story.Ended,"play","pause"),"Play or pause.");
+            T(menu.Add("NEXT",-.08f,y,.03f,()=>{if(playing()) NextStep();},null,null,.03f,round,"next"),"Next step.");
+            T(menu.Add("STOP",-.033f,y,.05f,StopStory,null,null,.029f),"Stop the lesson.");
+            T(menu.SwapButton(.012f,y,.03f,ToggleVoice,()=>VoiceOff,"speaker","speaker-muted"),"Mute narration.");
+            T(menu.Slider(.07f,y-.005f,.064f,.0065f,()=>SpeedFraction,SetSpeedFraction,()=>s_SpeedMarks),"Playback speed.");
+            menu.LiveLabel(()=>"SPEED "+m_HormoneSpeedLabels[m_SpeedIdx],.07f,y+.008f,.066f);
+            T(menu.Add("REPLAY",.15f,y,.03f,start,null,null,.03f,round,"replay"),"Replay from the beginning.");
+            y-=.037f;
+            T(menu.Add("NAMES",-.119f,y,.082f,()=>StoryPointers=!StoryPointers,()=>StoryPointers,null,.029f,AnatomyCubeMenu.Kind.Toggle),"Show names.");
+            ZoomIcons(menu,-.042f,.135f,y);
+            y-=.038f;
+            T(menu.Add("SEE-THROUGH",-.102f,y,.112f,()=>m_LessonSeeLevel=(m_LessonSeeLevel+1)%SeeLevelNames.Length,
+                null,()=>"SEE "+SeeLevelNames[m_LessonSeeLevel],.029f,AnatomyCubeMenu.Kind.Cycler),"Dense keeps the active anatomy solid. Hollow makes it transparent.");
+            T(menu.Add("ZOOM",.061f,y,.194f,CycleZoomMode,null,()=>ZoomModeNames[StoryZoomMode],.029f,AnatomyCubeMenu.Kind.Choice),"Cycle automatic framing, body and detail boxes.");
+            return StyleBubbles(menu,y-.037f)-.017f;
         }
 
         readonly string[] m_HormoneSpeedLabels = System.Array.ConvertAll(Speeds, x => x.ToString("0.##") + "x");

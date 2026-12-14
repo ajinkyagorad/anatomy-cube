@@ -18,7 +18,7 @@ namespace Anatomy
     {
         sealed class StoryGroup
         {
-            public int System; public Mesh Mesh; public int Tris; public Matrix4x4 Local; public Vector3 Centre;
+            public int System, Vessel = -1; public Mesh Mesh; public int Tris; public Matrix4x4 Local; public Vector3 Centre;
             public readonly List<int> Members = new List<int>();   // indices into m_StoryMeshes
         }
 
@@ -61,6 +61,30 @@ namespace Anatomy
                 order.Add((s, Morton(Vector3.Scale(mid - lo, new Vector3(1f / size.x, 1f / size.y, 1f / size.z))), k));
             }
             order.Sort((a, b) => a.sys != b.sys ? a.sys.CompareTo(b.sys) : a.key.CompareTo(b.key));
+            // A spatial chunk can include several blood vessels. Batch each
+            // structure separately here so a pulse never submits its neighbours.
+            if (CirculationLesson)
+            {
+                var byStructure = new Dictionary<(int,int), (StoryGroup group,int verts)>();
+                foreach (var (sys, _, k) in order)
+                {
+                    int i=m_StoryMeshes[k].chunk, count=Geo(sys).Chunks[i].Verts;
+                    foreach (int id in Geo(sys).ChunkIds[i])
+                    {
+                        if (!m_StoryIdSet.Contains(id)) continue;
+                        if (!byStructure.TryGetValue((sys,id),out var batch) || batch.verts+count>GroupMaxVerts)
+                        {
+                            batch = (new StoryGroup { System=sys, Vessel=id },0);
+                            m_StoryGroups.Add(batch.group);
+                        }
+                        batch.group.Members.Add(k);
+                        byStructure[(sys,id)]=(batch.group, batch.verts+count);
+                    }
+                }
+                m_GroupsBuilt=0;
+                m_GroupOrderVersion=-1;
+                return;
+            }
             StoryGroup g = null; int tris = 0, verts = 0;
             foreach (var (s, _, k) in order)
             {
@@ -89,7 +113,7 @@ namespace Anatomy
             Vector3 mn = Vector3.positiveInfinity, mx = Vector3.negativeInfinity;
             foreach (int k in g.Members) { ref var c = ref geo.Chunks[m_StoryMeshes[k].chunk]; mn = Vector3.Min(mn, c.Min); mx = Vector3.Max(mx, c.Max); }
             Vector3 ext = Vector3.Max(mx - mn, Vector3.one * 1e-6f);
-            var vb = new List<byte>(GroupMaxVerts * Stride); var ib = new List<ushort>(GroupMaxTris * 3);
+            var vb = new List<byte>((g.Vessel>=0?2048:GroupMaxVerts) * Stride); var ib = new List<ushort>((g.Vessel>=0?4096:GroupMaxTris) * 3);
             int nv = 0;
             foreach (int k in g.Members)
             {
@@ -101,7 +125,8 @@ namespace Anatomy
                 {
                     int a0 = bytes[io + t * 6] | (bytes[io + t * 6 + 1] << 8);
                     int vo0 = (int)c.VertOff + a0 * Stride;
-                    if (!m_StoryIdSet.Contains(bytes[vo0 + 6] | (bytes[vo0 + 7] << 8))) continue;
+                    int structure=bytes[vo0 + 6] | (bytes[vo0 + 7] << 8);
+                    if (g.Vessel>=0 ? structure!=g.Vessel : !m_StoryIdSet.Contains(structure)) continue;
                     for (int j = 0; j < 3; j++)
                     {
                         int a = bytes[io + t * 6 + j * 2] | (bytes[io + t * 6 + j * 2 + 1] << 8);
@@ -159,8 +184,9 @@ namespace Anatomy
             m_GroupOrder.Clear();
             for (int k = 0; k < n; k++)
             {
-                bool live = false;
-                foreach (int m in m_StoryGroups[k].Members) if (m < m_StoryLiveChunk.Length && m_StoryLiveChunk[m]) { live = true; break; }
+                int vessel=m_StoryGroups[k].Vessel;
+                bool live = vessel>=0 && m_StoryLiveIds.Contains(vessel);
+                if (vessel<0) foreach (int m in m_StoryGroups[k].Members) if (m < m_StoryLiveChunk.Length && m_StoryLiveChunk[m]) { live = true; break; }
                 m_GroupLive[k] = live;
                 key[k] = live ? -1f : (m_StoryGroups[k].Centre - c).sqrMagnitude;
                 m_GroupOrder.Add(k);
@@ -177,6 +203,7 @@ namespace Anatomy
             {
                 var g = m_StoryGroups[k];
                 if (g.Mesh == null) continue;
+                if (CirculationLesson && !m_GroupLive[k]) continue;
                 if (!m_GroupLive[k] && total + g.Tris > cap) { m_StoryDropped += g.Tris; continue; }
                 var m = body2world * g.Local;
                 Graphics.RenderMesh(new RenderParams(m_Systems[g.System].Story) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer }, g.Mesh, 0, m);

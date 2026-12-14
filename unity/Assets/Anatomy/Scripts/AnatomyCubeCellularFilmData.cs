@@ -299,6 +299,15 @@ namespace Anatomy
                 if (!Meshes.TryGetValue(name, out var full)) throw new InvalidDataException($"film.json: draw {id_(dj)} names mesh '{name}', which is in no mesh file");
                 var mesh = full; var lod1 = G(G(dj, "lod"), "lod1");
                 if (lod1 != null && Meshes.TryGetValue(S(lod1, "mesh"), out var light)) mesh = light;
+                // The exported capillary and sinusoid instances share a flattened sphere.
+                // Keep their authored transforms, spacing and distant LODs.
+                var groups = L(dj, "glowGroups");
+                if (S(dj, "frame") == "tissue" && name.EndsWith("-SphereGeometry", StringComparison.Ordinal)
+                    && S(mat, "colour") == "#d01c24" && groups.Exists(g => CellJson.Str(g) == "caps" || CellJson.Str(g) == "sinus"))
+                {
+                    if (RbcMesh == null) RbcMesh = Make("red blood cell", b => CellMesh.RedCell(b, RbcDiameterUm));
+                    mesh = full = RbcMesh;
+                }
                 bool bubble = Bo(dj, "bubble"); var uni = G(mat, "uniforms");
                 float opacity = bubble && uni != null ? Fl(uni, "o") : G(mat, "opacity") == null ? 1f : Fl(mat, "opacity");
                 var d = new Draw
@@ -386,6 +395,27 @@ namespace Anatomy
                 Labels.Add(new Label { Text = S(lb, "text"), Frame = FrameIndex[S(lb, "frame")], Fade = LevelIndex[S(lb, "fade")], Pos = Vec(G(lb, "pos")), Focus = G(lb, "focus") as string });
             if (G(j, "halos") is Dictionary<string, object> halos)
                 foreach (var kv in halos) Halos[kv.Key] = new Halo { Frame = FrameIndex[S(kv.Value, "frame")], Fade = LevelIndex[S(kv.Value, "fade")], Pos = Vec(G(kv.Value, "pos")), R = Fl(kv.Value, "r") };
+            // The original floating text was offset from the structure. Leader
+            // lines need the anatomical landmark in that same coordinate frame.
+            foreach (var label in Labels)
+            {
+                if (label.Frame==FrameTissue && label.Text=="capillary + red blood cells" &&
+                    Halos.TryGetValue("caps",out var cap) && cap.Frame==label.Frame)
+                    label.Pos=new Vector3(cap.Pos.x,cap.Pos.y,label.Pos.z);
+                if (label.Frame!=FrameBody || label.Focus!=null) continue;
+                string group=label.Text switch {
+                    "right vastus lateralis" => "vl", "liver" => "liver",
+                    "left ventricle" => "lv", "heart" => "heart",
+                    "heart (atria, right ventricle)" => "heartRest",
+                    "right hip bone" => "hipR", "rectus abdominis muscles" => "rectus",
+                    "femoral nerve (right)" => "femN", "pancreas" => "pancreas",
+                    "stomach" => "stomach", "duodenum" => "duodenum",
+                    "small intestine: duodenum and jejunum" => "gut",
+                    "hepatic portal vein" => "portal", _ => null
+                };
+                if (group!=null && Halos.TryGetValue(group,out var landmark) && landmark.Frame==label.Frame)
+                    label.Pos=landmark.Pos;
+            }
             foreach (var g in L(j, "glowGroups")) { string gn = CellJson.Str(g); if (!GlowGroups.ContainsKey(gn)) GlowGroups[gn] = new List<Draw>(); }
 
             // Camera: every key in body metres.

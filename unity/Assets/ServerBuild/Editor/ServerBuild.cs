@@ -197,8 +197,8 @@ public static class ServerBuild
     // One version line (owner, 15 Nov 2026: "no alpha / beta labels ... continue the store numbering"): the store has
     // 0.2.50 (code 20051); Cellular and surgery are added on top of it as 0.2.51, 0.2.52, ... The two test builds named
     // 0.3.0-alpha1 / -alpha2 (codes 20300, 20301) were never published; a headset holding one must uninstall it once.
-    const string CubeVersion = "0.2.82";
-    const int CubeCode = 20083;
+    const string CubeVersion = "0.2.83";
+    const int CubeCode = 20084;
     const string CubeLabel = "";         // never a label again; kept so the file name line below stays as it was
 
     // A runtime view change is not a distribution switch. This private variant

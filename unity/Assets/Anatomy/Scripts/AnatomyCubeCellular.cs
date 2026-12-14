@@ -399,6 +399,26 @@ namespace Anatomy
             return m;
         }
 
+        Material m_CellBackdrop;
+        Mesh m_CellBackdropBox, m_CellBackdropSphere;
+
+        // Only the far faces of the specimen volume tint the room. A foreground hand
+        // or an opaque structure still wins the depth test, and translucent tissue
+        // draws afterwards. The room selection and skybox are shared with Explore.
+        void CellDrawBackdrop(Bounds bounds)
+        {
+            var mesh = CellSphere ? m_CellBackdropSphere : m_CellBackdropBox;
+            if (mesh == null) return;
+            var rp = new RenderParams(m_CellBackdrop)
+            {
+                worldBounds = bounds, layer = gameObject.layer,
+                shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false
+            };
+            Graphics.RenderMesh(rp, mesh, 0, m_CellBoxOnly);
+            CellDrawCalls++; CellBlendedDraws++; CellInstances++;
+            CellTriangles += (int)mesh.GetIndexCount(0) / 3; CellVertices += mesh.vertexCount;
+        }
+
         void BuildCellMaterials()
         {
             if (m_CellOpaque != null) return;
@@ -407,6 +427,14 @@ namespace Anatomy
             var src = Resources.Load<Material>("AnatomyCellularInstanced");
             if (src == null) { var sh = Shader.Find("Anatomy/Cellular"); src = new Material(sh); Debug.LogWarning("[Cellular] AnatomyCellularInstanced.mat missing: instancing variant may be stripped in a build"); }
             m_CellOpaque = CellMaterial("Cellular opaque", src, false, true, false, (int)RenderQueue.Geometry);
+            m_CellBackdrop = CellMaterial("Cellular specimen backing", src, true, false, false, 2501);
+            m_CellBackdrop.SetFloat("_Cull", (float)CullMode.Front);
+            m_CellBackdrop.SetVector("_Flags2", new Vector4(1, 0, 1, 0));
+            m_CellBackdrop.SetColor("_Color", new Color(0.040f, 0.053f, 0.071f, 0.84f));
+            m_CellBackdrop.SetMatrix("_CellM", Matrix4x4.identity);
+            m_CellBackdrop.EnableKeyword("CELL_NOKILL");
+            m_CellBackdropBox = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            m_CellBackdropSphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             m_CellFadeZ = CellMaterial("Cellular fading", src, true, true, false, (int)RenderQueue.Transparent);
             m_CellFade = CellMaterial("Cellular translucent", src, true, false, false, (int)RenderQueue.Transparent);
             m_CellAdd = CellMaterial("Cellular flash", src, true, false, true, (int)RenderQueue.Transparent + 40);
@@ -492,7 +520,9 @@ namespace Anatomy
             BuildCellUi();
             BuildCellChapterMarks();
             m_CellUi.gameObject.SetActive(true);
-            CellSeek(0f); CellSettle(); if (fromMap) CellMapHandover();
+            m_CellShortOpening = CellOpeningTime(m_Cell);
+            m_CellShortText=m_CellShortOpening>0 ? m_Cell.Segs[0].Text.Substring(70) : null;
+            CellSeek(m_CellShortOpening); CellSettle(); if (fromMap) CellMapHandover();
             double msUi = CellMsSince(ui0);
             // every pipeline the film will draw with, built now (AnatomyCubeCellularWarm.cs: no first use in a step change; the
             // film's time and view, the map's glide included, are put back exactly)
@@ -581,10 +611,77 @@ namespace Anatomy
 
         // ---- the film's clock -------------------------------------------------------------------------------------------
 
+        const string IntroSeenKey="cell.anatomicalOpening.v1";
+        float m_CellShortOpening;
+        string m_CellShortText;
+        const string CountsSeenKey="cell.diffusionExplanation.v1";
+        bool m_SawCounts;
+        float m_CellSkipCountsAt=float.PositiveInfinity;
+        string m_CellScienceText;
+        const string CountPhrase="shown are chosen so that you can follow them";
+        static bool CountingAside(string text) => text.Contains(CountPhrase);
+        // Keep any new science in the introduction to a counting disclaimer.
+        // Word times are relative to Speech in data/films-port/words.
+        static float CountsTail(string id) => id switch
+        {
+            "s9"=>11.375f, "ce8"=>11.45f, "dr7"=>14.825f,
+            "kg9"=>12.425f, "mc9"=>13.725f, "f7"=>12.325f, _=>0f
+        };
+        // Only automatic playback skips repeated lines. Seeking into a section
+        // still plays the original track, with its complete subtitles.
+        void CellSkipRepeat()
+        {
+            if (m_CellWarming || m_CellSeg<0 || !CellPlaying || m_CellSeg+1>=m_Cell.Segs.Length) return;
+            var next=m_Cell.Segs[m_CellSeg+1];
+            if (CellTime>=m_CellSkipCountsAt)
+            {
+                CellSeek(next.Start);
+                return;
+            }
+            if (CellTime<next.Start || m_CellSeg+2>=m_Cell.Segs.Length || !CountingAside(next.Text) ||
+                !(m_SawCounts || PlayerPrefs.GetInt(CountsSeenKey,0)==1)) return;
+            float tail=CountsTail(next.Id);
+            if(tail==0) CellSeek(m_Cell.Segs[m_CellSeg+2].Start);
+        }
+        bool m_SawOpening;
+        internal static float CellOpeningTime(CellularFilm film)
+        {
+            // Keep film-specific narration and independent molecular pilots intact.
+            var segs=film.Segs;
+            if (segs.Length<2 || segs[0].Scene!="body" ||
+                !segs[0].Text.StartsWith("This is a human body in the standard anatomical position",StringComparison.Ordinal) ||
+                PlayerPrefs.GetInt(IntroSeenKey,0)!=1) return 0f;
+            // Word boundaries from data/films-port/words. Retain the unique
+            // introduction, the original clock and every authored camera key.
+            switch(film.Id)
+            {
+                case "acetylcholine-neuromuscular-junction": return segs[0].Speech + 4.9187f;
+                case "cardiac-excitation-contraction": return segs[0].Speech + 4.8250f;
+                case "cholesterol-biosynthesis-liver": return segs[0].Speech + 4.5563f;
+                case "dna-replication-erythroblast": return segs[0].Speech + 4.8063f;
+                case "electron-transport-atp-synthase": return segs[0].Speech + 4.7063f;
+                case "fatty-acid-synthesis-liver": return segs[0].Speech + 4.9062f;
+                case "fructose-metabolism-liver": return segs[0].Speech + 4.8562f;
+                case "glut4-translocation-muscle": return segs[0].Speech + 4.7812f;
+                case "glycogen-breakdown-muscle": return segs[0].Speech + 4.7250f;
+                case "glycogen-synthesis-liver": return segs[0].Speech + 5.0500f;
+                case "glycolysis": return segs[0].Speech + 4.8250f;
+                case "heme-biosynthesis": return segs[0].Speech + 4.7312f;
+                case "insulin-secretion-beta-cell": return segs[0].Speech + 4.8500f;
+                case "ketone-bodies-liver": return segs[0].Speech + 4.5000f;
+                case "kidney-glucose-reabsorption": return segs[0].Speech + 4.5813f;
+                case "krebs": return segs[0].Speech + 4.8750f;
+                case "lipolysis-adipocyte": return segs[0].Speech + 4.6750f;
+                case "sodium-potassium-pump-muscle": return segs[0].Speech + 4.6500f;
+                case "striated-muscle-contraction": return segs[0].Speech + 5.0000f;
+                default: return 0f;
+            }
+        }
+
         public void CellPlay()
         {
             if (m_Cell == null) return;
-            if (CellTime >= m_Cell.Total - 0.05f) CellSeek(0f);
+            if (CellTime >= m_Cell.Total - 0.05f) CellSeek(CellOpeningTime(m_Cell));
             CellPlaying = true;
             CellStartVoice();
         }
@@ -618,7 +715,7 @@ namespace Anatomy
             CellBeginEase();
             if (!guided && CellGuided) m_CellExploreDir = m_CellSDir;   // EXPLORE starts from what is shown: no jump
             CellGuided = guided;
-            if (guided) m_CellUser = Quaternion.identity;
+            if (guided) { m_CellUser = Quaternion.identity; m_CellZoom=1.0; }
             if (m_Cell != null) CellFilmView();
         }
 
@@ -637,7 +734,7 @@ namespace Anatomy
             if (CellFpsPanelShown) CellFpsHidePanel();
             CellBeginEase();
             CellTime = Mathf.Clamp(t, 0f, m_Cell.Total - 0.01f); m_CellSeekN++; m_CellHlSeekAt = CellTime;   // (a seek shows its time on the level line at once)
-            m_CellSeg = -1; m_CellZoom = 1.0;   // (the sentence is entered again on the next frame: its time scale and sim segment)
+            m_CellSeg = -1;   // Preserve the user’s magnification across seeks.
             CellFilmView();
             CellVoiceTo(CellTime);
         }
@@ -654,8 +751,34 @@ namespace Anatomy
 
         void CellEnterSeg(int i)
         {
-            var s = m_Cell.Segs[i]; bool next = m_CellSeg >= 0; m_CellSeg = i;
-            if (next && m_CellZoom != 1.0) { CellBeginEase(); m_CellZoom = 1.0; }   // a zoom by hand is given back at the next sentence (a seek already did)
+            var s = m_Cell.Segs[i];
+            if (!m_SawOpening && !m_CellWarming && CellPlaying && m_CellSeg==0 && i==1 &&
+                m_Cell.Segs[0].Text.StartsWith("This is a human body in the standard anatomical position",StringComparison.Ordinal))
+            {
+                m_SawOpening=true;
+                PlayerPrefs.SetInt(IntroSeenKey,1);
+            }
+            if (!m_SawCounts && !m_CellWarming && CellPlaying && m_CellSeg>=0 && i==m_CellSeg+1 &&
+                CountingAside(m_Cell.Segs[m_CellSeg].Text))
+            {
+                m_SawCounts=true;
+                PlayerPrefs.SetInt(CountsSeenKey,1);
+            }
+            m_CellSkipCountsAt=float.PositiveInfinity;
+            m_CellScienceText=null;
+            if (m_CellSeg>=0 && i==m_CellSeg+1 && CellPlaying && !m_CellWarming &&
+                CountingAside(s.Text) && (m_SawCounts || PlayerPrefs.GetInt(CountsSeenKey,0)==1))
+            {
+                float tail=CountsTail(s.Id);
+                int end=s.Text.IndexOf("The numbers shown",StringComparison.Ordinal);
+                if (end<0) end=s.Text.IndexOf("The numbers of molecules shown",StringComparison.Ordinal);
+                if (tail>0 && end>0)
+                {
+                    m_CellSkipCountsAt=s.Speech+tail;
+                    m_CellScienceText=s.Text.Substring(0,end).TrimEnd();
+                }
+            }
+            m_CellSeg = i;
             m_Cell.Microseconds = m_Cell.MicrosecondsAt(s.Id);
             (m_Cell.Sim as CellFilmSimGeneric)?.SetSegment(s.Id);
             m_CellSubKey = null;
@@ -686,6 +809,7 @@ namespace Anatomy
 
         void CellFilmTick()
         {
+            CellSkipRepeat();
             int i = m_Cell.SegAt(CellTime);
             if (i != m_CellSeg) CellEnterSeg(i);
             CellFilmView();
@@ -850,7 +974,8 @@ namespace Anatomy
             CellGlowTick();
             CellCueTick();   // the narration cues spoken now: their steady glow (AnatomyCubeCellularCues.cs)
             CellLodTick(dt); CellProf(4);
-            CellDrawAll(); CellProf(5);
+            CellDrawAll();
+            CellDrawBackdrop(new Bounds(m_CellBoxPos, Vector3.one * (2 * CellHalf * 1.8f))); CellProf(5);
             CellDrawPoints();
             CellDrawAtoms(); CellProf(6);
             if (GpuProfRunning)

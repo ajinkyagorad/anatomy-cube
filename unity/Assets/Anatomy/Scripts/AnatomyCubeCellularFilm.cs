@@ -506,7 +506,7 @@ namespace Anatomy
             thigh.Transparent = true; thigh.Opacity = 0.55f; thigh.Cut = true; thigh.NoCull = true; thigh.Closed = true;
             var ctx = Add("all muscles (context)", FrameBody, FadeBody, Meshes["body/muscles_context"], Hex(0x9c4048));
             ctx.Transparent = true; ctx.Opacity = 0.22f; ctx.DepthWrite = false; ctx.NoCull = true; ctx.Closed = true; ctx.Context = true;
-            AddLabel("right vastus lateralis", FrameBody, FadeBody, (VLc + new CellV3(-0.12, 0.1, 0.05)).ToVector3());
+            AddLabel("right vastus lateralis", FrameBody, FadeBody, VLc.ToVector3());
             Halos["vl"] = new Halo { Frame = FrameBody, Fade = FadeBody, Pos = VLc.ToVector3(), R = 0.045f };
         }
 
@@ -731,12 +731,12 @@ namespace Anatomy
             cd.Transparent = true; cd.Opacity = 0.45f; cd.DepthWrite = false; cd.Radius = LEN * 0.5f + 4f;
             foreach (var c in caps) if (c.magnitude < 75f && NearCaps.Count < 6) NearCaps.Add(c);
             // 7.7 um disc (BioNumbers 108239), about 2.3 um thick
-            RbcMesh = Make("red blood cell", b => CellMesh.Sphere(b, Vector3.zero, V(RbcDiameterUm / 2f, RbcDiameterUm / 2f, RbcDiameterUm / 2f * 0.3f), 14, 8));
+            RbcMesh = Make("red blood cell", b => CellMesh.RedCell(b, RbcDiameterUm));
             var rm = new List<Matrix4x4>(); for (int i = 0; i < NearCaps.Count * RbcPerCapillary; i++) rm.Add(Matrix4x4.identity);
             RbcDraw = AddInstanced("red blood cells", FrameTissue, FadeTissue, RbcMesh, Hex(0xd01c24), rm, "caps");
             RbcDraw.Radius = 4f; RbcDraw.Moves = true;
-            AddLabel("muscle fibre = one cell (Ø about 84 µm)", FrameTissue, FadeTissue, V(0, FR + 25, 300));
-            AddLabel("capillary + red blood cells", FrameTissue, FadeTissue, V(NearCaps.Count > 0 ? NearCaps[0].x : 0, (NearCaps.Count > 0 ? NearCaps[0].y : 0) + 14, 520));
+            AddLabel("muscle fibre = one cell (Ø about 84 µm)", FrameTissue, FadeTissue, V(0, FR, 300));
+            AddLabel("capillary + red blood cells", FrameTissue, FadeTissue, V(NearCaps.Count > 0 ? NearCaps[0].x : 0, (NearCaps.Count > 0 ? NearCaps[0].y : 0), 520));
             AddLabel("fascicle (wrapped in perimysium)", FrameTissue, FadeTissue, V(0, 470, -200));
             Halos["section"] = new Halo { Frame = FrameTissue, Fade = FadeTissue, Pos = V(0, 0, LEN / 2), R = 2500f };
             Halos["fascicle"] = new Halo { Frame = FrameTissue, Fade = FadeTissue, Pos = V(0, 0, LEN / 2), R = 440f };

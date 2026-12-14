@@ -102,6 +102,7 @@ namespace Anatomy
             {
                 case 0: return
                     "<b>Anatomy Cube</b>  " + Application.version + "\n" +
+                    "Explore → Body → BP3D switches from Z-Anatomy to the independent BodyParts3D atlas. Nine guided lessons support both bodies. Each lesson names its atlas. See Models for attribution.\n\n" +
                     "An anatomy viewer for learning: a body you move around, a lens that shows the real anatomy inside it, and narrated sequences of what happens.\n\n" +
                     "<b>EDUCATIONAL USE ONLY.</b> Not a medical device. Not for diagnosis, treatment or any medical decision, and not medical advice.\n\n" +
                     "The built-in sequences were checked against standard textbooks (Docs/phenomena-review) but simplify, and may still contain errors.\n\n" +
@@ -122,6 +123,7 @@ namespace Anatomy
                 case 3: return
                     "<b>Voice</b>: Kokoro-82M (hexgrad), Apache-2.0, voice bm_george, rendered offline.\n" +
                     // CELLULAR begin (0.3.0): the sources of the Krebs-cycle zoom
+                    "<b>In-body details</b> • wwPDB / RCSB PDB (CC0). Human insulin 3I40, aquaporin-2 4NEF, GLUT4 7WSM and serotonin transporter 5I6X are simplified backbone traces. Glucan fragment from 1P2B. BGC, SRO and HSM use Chemical Component Dictionary conformers. Motion, tissue sections and relative scale are illustrative.\n" +
                     "<b>Cellular (Krebs cycle zoom)</b>: protein structures from the RCSB Protein Data Bank (wwPDB), CC0 1.0 - 8ZVU, 7ACN (pig), 6L59, 7WGR, 6WCV, 8GS8, 5UPP, 2DFD, 5XTD, 5XTE, 5Z62, 8H9S (human unless noted) with their primary citations on each protein's card; " +
                     "small molecules from the wwPDB Chemical Component Dictionary, CC0 1.0; step chemistry from Reactome R-HSA-71403 (data CC0; diagrams CC BY 4.0) and WikiPathways WP78 (CC0); " +
                     "body, thigh muscles and vastus lateralis from Z-Anatomy / BodyParts3D (as above). " +
@@ -152,7 +154,9 @@ namespace Anatomy
                   k == 0 ? "What this app is, and what it is not (not a medical device)." : k == 1 ? "Anatomy sources, licences and changes." : k == 3 ? "Cellular models, voice, imagery and software licences." : "Terms of use and privacy: what is and is not collected.");
             }
             y -= 0.022f;
-            m_AboutText = m_Menu.LiveLine(() => m_AboutPage == 0 && m_BenchResult != null ? m_BenchResult + "\n" + AboutText(0) : AboutText(m_AboutPage), y - 0.172f, 0.0072f, 0.32f, new Color(.9f, .95f, 1f));
+            m_AboutText = m_Menu.LiveLine(() => (m_AboutPage == 0 || m_AboutPage == 1 || m_AboutPage == 3
+                ? "<b>Current model   " + ActiveAtlas + "</b>\n" : "") +
+                (m_AboutPage == 0 && m_BenchResult != null ? m_BenchResult + "\n" : "") + AboutText(m_AboutPage), y - 0.172f, 0.0072f, 0.32f, new Color(.9f, .95f, 1f));
             m_AboutText.alignment = TextAlignmentOptions.TopLeft; m_AboutText.textWrappingMode = TextWrappingModes.Normal;
             m_AboutText.enableAutoSizing = true; m_AboutText.fontSizeMin = 4f; m_AboutText.fontSizeMax = 7.2f;
             // A margin inside the glass (round 10 review: the lines ran to its edges).

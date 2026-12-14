@@ -8,93 +8,76 @@ namespace Anatomy
     {
         // This is drawn by the story pass using the same body matrix as the
         // selected structures. There is deliberately no UI object or second scene.
-        readonly Dictionary<int,Vector3> tissueSites = new Dictionary<int,Vector3>();
-        Matrix4x4 tissuePose;
+        // A selected organ stays in anatomical space. Its microscopic section
+        // occupies the existing grip-rotatable detail cube, never the organ wall.
         int tissueTarget;
+        string tissueCaption;
         int PrepareTissueDetail()
         {
-            tissueTarget = 0;
-            if (!FullDetailLesson || m_Story.StepCount != 5) return 0;
-            int k = Mathf.Clamp(m_Story.StepAt(m_Story.Clock),0,4);
-            var ids = m_Story.BeatIds(m_Story.StepBeatIndex(k));
-            if (ids.Count == 0) return 0;
-            var id = m_Story.Current.Id;
-            // Keep the actual joint, lung, bronchus, diaphragm and muscle in
-            // motion. Only add tissue detail at the site described in the cue.
-            bool tissue;
+            tissueTarget=0;
+            if (!FullDetailLesson || !StoryZoomed || m_Story.StepCount!=5) return 0;
+            int k=Mathf.Clamp(m_Story.StepAt(m_Story.Clock),0,4);
+            var ids=m_Story.BeatIds(m_Story.StepBeatIndex(k));
+            if(ids.Count==0)return 0;
+            string id=m_Story.Current.Id;
+            float clock=m_Story.Clock;
+            float f=Mathf.InverseLerp(m_Story.StepStart(k),m_Story.StepStart(k+1),clock);
             switch(id)
             {
-                case "care-flu": case "care-rhinitis": case "care-cold": tissue=true; break;
-                case "care-pressure": tissue=k==0 || k==2 || k==3; break;
-                case "care-coronary": tissue=k==2 || k==3; break;
-                case "care-diabetes": tissue=k>=1 && k<=3; break;
-                case "care-depression": case "care-anxiety": tissue=k==2 || k==3; break;
-                case "hormone-insulin": tissue=k==1 || k==3; break;
-                case "hormone-vasopressin": tissue=k==2 || k==3; break;
-                default: tissue=false; break;
+                case "care-cold": tissueCaption="Nasal passage  /  coronal section";break;
+                case "care-rhinitis": tissueCaption=k<2?"Nasal passage  /  coronal section":"Histamine  /  receptor blockade";break;
+                case "care-flu": tissueCaption="Ciliated airway  /  viral release";break;
+                case "care-pressure": if(k==1||k==4)return 0;tissueCaption="Vessel wall  /  blood flow";break;
+                case "care-coronary": tissueCaption=k==2||k==3?"Liver  /  LDL uptake":"Coronary artery  /  plaque";break;
+                case "care-diabetes": if(k==0||k==4)return 0;tissueCaption=k==1?"Muscle  /  glucose uptake":"Liver  /  glucose output";break;
+                case "care-depression": case "care-anxiety":
+                    if(k<2||k>3)return 0;tissueCaption="Serotonin  /  reuptake";break;
+                case "hormone-insulin":
+                    if(k==0)tissueCaption="Intestinal absorption  /  glucose";
+                    else if(k==1||k==4)tissueCaption="Beta cell  /  insulin secretion";
+                    else if(k==2)tissueCaption="Liver  /  glycogen chain segment";
+                    else tissueCaption="Muscle  /  GLUT4 uptake";
+                    break;
+                case "hormone-vasopressin":
+                    if(k<2||k>3 || (k==2 && f<.28f))return 0;
+                    tissueCaption="Collecting duct  /  aquaporin-2";
+                    break;
+                default:return 0;
             }
-            if (!tissue) return 0;
-            int part = ids[0];
-            float clock=m_Story.Clock;
-            float fraction=Mathf.InverseLerp(m_Story.StepStart(k),m_Story.StepStart(k+1),clock);
-            float fade=1;
-            // Retract at a change of anatomical site instead of carrying the
-            // previous mechanism across unrelated tissues.
-            if (k>0 && !SameSite(k-1,part)) fade=Mathf.SmoothStep(0,1,Mathf.Clamp01(fraction*6));
-            if (k<4 && !SameSite(k+1,part)) fade*=Mathf.SmoothStep(0,1,Mathf.Clamp01((1-fraction)*6));
-            if (fade<=.001f) return 0;
-            if (!tissueSites.TryGetValue(part,out Vector3 site))
-            {
-                site=RegionPoint(part,2,.02f);
-                tissueSites.Add(part,site);
-            }
-            Bounds region=m_Story.BoundsOf(part);
-            // The anterior section intersects the active mesh in body metres.
-            // Size is illustrative and stays relative to the selected anatomy.
-            float extent=Mathf.Clamp(region.size.magnitude*.26f,.015f,.065f);
-            tissuePose=Matrix4x4.TRS(site,Quaternion.Euler(0,180,0),Vector3.one*(extent*fade/110));
-            tissueTarget=part;
-            if (m_TreatmentView == null) m_TreatmentView=new TreatmentCutaway();
-            return m_TreatmentView.Build(id,k,fraction,clock);
-
-            bool SameSite(int other,int key)
-            {
-                var parts=m_Story.BeatIds(m_Story.StepBeatIndex(other));
-                return parts.Count>0 && parts[0]==key;
-            }
+            tissueTarget=ids[0];
+            if (m_TreatmentView==null) m_TreatmentView=new TreatmentCutaway();
+            return m_TreatmentView.Build(id,k,f,clock)+12;
         }
 
         int DrawTissueDetail(Matrix4x4 body)
         {
+            if(!m_Box2Drawn)return 0;
             var rp=new RenderParams(AnatomyCubeIcons.Material)
             {
                 shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off,
                 receiveShadows=false, layer=gameObject.layer
             };
-            var model=body*tissuePose;
-            Graphics.RenderMesh(rp,m_TreatmentView.Mesh,0,model);
-            int draws=1;
-            // Reuse How It Works magnification, including its rotated grip pose.
-            void InBox(Matrix4x4 pose, Matrix4x4 clip)
+            var model=Matrix4x4.TRS(m_ZoomTarget,m_ViewerSpin*BodyT.rotation*Quaternion.Euler(0,180,0),
+                Vector3.one*(RemoteEdge/118f));
+            // Depth-tested inward faces make the section legible against bright skies.
+            var back=new RenderParams(m_TreatmentView.Backing)
             {
-                var m=pose*model;
-                var c=clip.MultiplyPoint3x4(m.MultiplyPoint3x4(Vector3.zero));
-                if(Mathf.Max(Mathf.Abs(c.x),Mathf.Abs(c.y),Mathf.Abs(c.z))>.50f)return;
-                Graphics.RenderMesh(rp,m_TreatmentView.Mesh,0,m);
-                ++draws;
-            }
-            if(m_Box2Drawn)InBox(m_Box2M,m_Box2Clip);
-            if(m_Box3Drawn)InBox(m_Box3M,m_Box3Clip);
-            return draws;
+                shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off,
+                receiveShadows=false, layer=gameObject.layer
+            };
+            Graphics.RenderMesh(back,m_TreatmentView.Shell,0,
+                Matrix4x4.TRS(m_ZoomTarget,m_ViewerSpin*BodyT.rotation,Vector3.one*(RemoteEdge*.996f)));
+            Graphics.RenderMesh(rp,m_TreatmentView.Mesh,0,model);
+            return 1;
         }
     }
 
     // Only the active tissue patch is generated. Time follows the story clock.
     internal sealed class TreatmentCutaway
     {
-        readonly List<Vector3> vertices = new List<Vector3>(8192);
-        readonly List<Color32> colours = new List<Color32>(8192);
-        readonly List<int> indices = new List<int>(32768);
+        readonly List<Vector3> vertices = new List<Vector3>(24000);
+        readonly List<Color32> colours = new List<Color32>(24000);
+        readonly List<int> indices = new List<int>(64000);
         static readonly Color wall = new Color(.83f,.32f,.29f), lining = new Color(1f,.65f,.52f),
             bone = new Color(.94f,.87f,.69f), blue = new Color(.31f,.68f,.95f),
             mint = new Color(.13f,.89f,.72f), gold = new Color(1,.72f,.24f),
@@ -104,6 +87,8 @@ namespace Anatomy
         string previous;
         float last=-1;
 
+        public readonly Mesh Shell=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        public readonly Material Backing=new Material(AnatomyCubeIcons.Material){name="Section contrast"};
         internal TreatmentCutaway()
         {
             for (int i=0; i<circle.Length; ++i)
@@ -112,6 +97,8 @@ namespace Anatomy
                 circle[i]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
             }
             Mesh.MarkDynamic();
+            Backing.SetFloat("_IconCull",(float)UnityEngine.Rendering.CullMode.Front);
+            Backing.SetColor("_IconTint",new Color(.018f,.035f,.055f,1));
         }
 
         internal int Build(string id,int step,float fraction,float clock)
@@ -124,7 +111,7 @@ namespace Anatomy
             Mesh.SetVertices(vertices);
             Mesh.SetColors(colours);
             Mesh.SetTriangles(indices,0,false);
-            Mesh.bounds=new Bounds(Vector3.zero,new Vector3(130,100,86));
+            Mesh.bounds=new Bounds(Vector3.zero,new Vector3(130,130,130));
             return indices.Count/3;
         }
         static float Ease(float a, float b, float t) =>
@@ -143,160 +130,434 @@ namespace Anatomy
             indices.Add(a); indices.Add(c); indices.Add(d);
         }
 
-        // Ellipsoids use a shared angular table. Smooth vertex lighting works
-        // on the existing stereo vertex-colour shader without extra materials.
-        void Oval(float x,float y,float z,float w,float h,float depth,Color colour,float angle=0)
+        // Reference backbone edges and all atoms of the small ligands are read
+        // once. The clock moves rigid conformers, not fabricated atom vibrations.
+        sealed class Structure
         {
-            float ca=Mathf.Cos(angle), sa=Mathf.Sin(angle);
-            // Tiny surface details use fewer meridians. The silhouette
-            // of the organ, joint, and larger particles keeps its resolution.
-            int step = w <= 1.1f && h <= 1.1f ? 8 : 4;
-            int stride = 48 / step + 1;
-            for (int k=-12; k<=12; k+=4)
+            public Vector3[] xyz;
+            public byte[] kind;
+            public int[] bonds;
+        }
+        static readonly Structure[] structures=LoadStructures();
+        static Structure[] LoadStructures()
+        {
+            var bytes=Resources.Load<TextAsset>("LessonStructures");
+            if(bytes==null)throw new InvalidOperationException("Missing lesson molecular structures");
+            var models=new Structure[8];
+            using var reader=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes.bytes));
+            for(int j=0;j<models.Length;j++)
             {
-                Vector2 v = circle[(48+k)%48];
-                for (int j=0; j<=48; j+=step)
+                int n=reader.ReadInt32(),edges=reader.ReadInt32();
+                var m=new Structure{xyz=new Vector3[n],kind=new byte[n],bonds=new int[2*edges]};
+                for(int i=0;i<n;i++)
                 {
-                    Vector2 u = circle[j]*v.x;
-                    var pt = new Vector3(x + w*u.x*ca - h*v.y*sa, y + w*u.x*sa + h*v.y*ca, z + u.y*depth);
-                    Vertex(pt,colour,.68f+.19f*v.y-.24f*u.y-.09f*u.x);
-                    int n=vertices.Count-1;
-                    if (k>-12 && j>0) Quad(n-stride-1,n-stride,n,n-1);
+                    m.xyz[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                    m.kind[i]=reader.ReadByte();
+                }
+                for(int i=0;i<m.bonds.Length;i++)m.bonds[i]=reader.ReadUInt16();
+                models[j]=m;
+            }
+            return models;
+        }
+        static readonly Color carbon=new Color(.13f,.19f,.24f), oxygen=new Color(.96f,.12f,.09f),
+            nitrogen=new Color(.14f,.38f,.9f), pearl=new Color(.91f,.95f,1f);
+        readonly Vector3[] transformed=new Vector3[600];
+        void Rod(Vector3 a,Vector3 b,float radius,Color c,int sides=6)
+        {
+            var v=(b-a).normalized;
+            var u=Vector3.Cross(v,Mathf.Abs(v.y)>.9f?Vector3.right:Vector3.up).normalized;
+            var w=Vector3.Cross(v,u);
+            int k=vertices.Count;
+            for(int i=0;i<sides;i++)
+            {
+                var t=circle[i*48/sides];
+                var n=u*t.x+w*t.y;
+                float light=.72f+.21f*n.y-.19f*n.z;
+                Vertex(a+n*radius,c,light);Vertex(b+n*radius,c,light);
+                int p=k+i*2,q=k+((i+1)%sides)*2;
+                Quad(p,p+1,q+1,q);
+            }
+        }
+        // Spherical atomic radii only. The connectivity and regular chair
+        // conformation distinguish glucose even in a paused, rotated view.
+        void Atom(Vector3 p,float r, Color c)
+        {
+            int k=vertices.Count;
+            for(int j=-12;j<=12;j+=6)
+            {
+                var v=circle[(48+j)%48];
+                for(int i=0;i<8;i++)
+                {
+                    var q=circle[i*6];
+                    var n=new Vector3(v.x*q.x,v.y,v.x*q.y);
+                    Vertex(p+n*r,c,.73f+.18f*n.y-.24f*n.z-.12f*n.x);
+                    if(j==-12) continue;
+                    int a=k+i,b=k+(i+1)%8;
+                    Quad(a-8,b-8,b,a);
+                }
+                k+=8;
+            }
+        }
+        void Molecule(int id, Vector3 at, float scale, Quaternion turn)
+        {
+            var m=structures[id];
+            for(int i=0;i<m.xyz.Length;i++)transformed[i]=at+turn*(m.xyz[i]*scale);
+            bool protein=id>=3 && id<=6;
+            for(int j=0;j<m.bonds.Length;j+=2)
+            {
+                int i=m.bonds[j],next=m.bonds[j+1];
+                var a=transformed[i];var b=transformed[next];
+                if(protein)
+                {
+                    var d=(b-a)*.15f;
+                    Color c=id==3?(m.kind[i]==1?gold:mint):
+                        Color.Lerp(new Color(.11f,.41f,.56f),mint,.5f+.45f*circle[(i/5)%48].x);
+                    Rod(a-d,b+d,scale*1.25f,c,4);
+                }
+                else Rod(a,b,scale*.13f,pearl,6);
+            }
+            if(protein)return;
+            for(int i=0;i<m.xyz.Length;i++)
+            {
+                byte k=m.kind[i];
+                Atom(transformed[i],scale*(k==1?.31f:.48f), k==0?carbon:k==1?pearl:k==2?oxygen:nitrogen);
+            }
+        }
+        void Water(Vector3 p)
+        {
+            Atom(p,1.8f,oxygen);
+            for(int side=-1;side<=1;side+=2)
+            {
+                Vector3 h=p+new Vector3(1.9f*side,1.47f,0);
+                Rod(p,h,.27f,pearl);Atom(h,.93f,pearl);
+            }
+        }
+        // Folded bilayer in cross-section. Continuous lips leave room for
+        // the embedded protein. Hydrocarbon chains face one another.
+        void Membrane(float y,float gap,float z,bool curved=false)
+        {
+            for(int side=-1;side<=1;side+=2)
+            for(int i=0;i<12;i++)
+            {
+                float dx=(52-gap)/12,x=side*(gap+(i+.5f)*dx);
+                float mid=y+(curved?.004f*x*x:0);
+                for(int leaf=-1;leaf<=1;leaf+=2)
+                {
+                    var p=new Vector3(x,mid+leaf*7,z);
+                    Color hue=leaf>0?lining:wall;
+                    Rod(p-Vector3.right*dx*.52f,p+Vector3.right*dx*.52f,1.9f,hue,8);
+                    for(int t=-1;t<=1;t+=2)
+                    {
+                        var a=p+new Vector3(.69f*t,0,0);
+                        var b=a+new Vector3(.28f,-leaf*3.2f,0);
+                        Rod(a,b,.42f,bone,4);
+                        Rod(b,b+new Vector3(-.72f,-leaf*2.9f,.22f),.42f,bone,4);
+                    }
                 }
             }
         }
-
-        // Slightly oblique hollow cylinder with a continuous inner wall and
-        // an end face. Radius changes never scale the entire organ.
-        void Tube(float inside,float outside,float z,Color c,int folds=0,float amplitude=0)
+        void Transport(bool water,float p,float time)
         {
-            for (int j=0;j<=48;j++)
+            float inserted=water?Ease(2.32f,2.77f,p):Ease(.01f,.36f,p);
+            Membrane(0,12*inserted,0);
+            float y=-30*(1-inserted);
+            // The front half of the single transport unit is cut away by
+            // depth ordering. Transport is illustrative, not a dynamics run.
+            Molecule(water?4:5,new Vector3(0,y,2),water?.49f:.55f,Quaternion.identity);
+            for(int j=0;j<3;j++)
             {
-                Vector2 u=circle[j];
-                float r=inside+amplitude*circle[(j*folds)%48].x;
-                float light=.82f+u.y*.15f-u.x*.12f;
-                Vector3 p=new Vector3(u.x*.93f,u.y,0);
-                Vector3 front=new Vector3(-3,0,z), back=new Vector3(3,0,16);
-                Vertex(p*outside+back,c,light*.42f);
-                Vertex(p*outside+front,c,light*.84f);
-                Vertex(p*r+front,c,light);
-                Vertex(p*r+back,c,light*.45f);
-                int n=vertices.Count-4;
-                if(j>0) for(int k=0;k<3;k++) Quad(n-4+k,n+k,n+k+1,n-3+k);
+                float t=Mathf.Repeat(time*.18f+j/3f,1);
+                float v=Mathf.Lerp(43,-43,t);
+                float x=(j-1)*Mathf.Abs(v)*.46f;
+                if(inserted<.95f){v=21+5*circle[j*13].y+4*Mathf.Sin(time+j);x=(j-1)*22;}
+                var at=new Vector3(x,v,-12);
+                if(water)Water(at);
+                else Molecule(0,at,1.72f,Quaternion.Euler(12,32*Mathf.Sin(time+j),j*27));
             }
+        }
+        // Biconcave red cells. The axial profile has a central depression
+        // on both faces and a rounded edge. Only used for vessel close-ups.
+        void BloodCell(Vector3 centre,float scale,float tilt)
+        {
+            var q=Quaternion.Euler(tilt,22,18);
+            for(int i=0;i<=12;i++)
+            {
+                Vector2 v=circle[i*2];
+                float r=v.y,x=r*r,h=v.x*(.10f+.85f*x-.54f*x*x);
+                for(int j=0;j<=16;j++)
+                {
+                    var u=circle[j*3];
+                    Vertex(centre+q*(new Vector3(r*u.x,h,r*u.y)*scale),new Color(.85f,.065f,.052f),
+                        .62f+.27f*r-.21f*u.y+.09f*v.x);
+                    int n=vertices.Count-1;
+                    if(i>0&&j>0)Quad(n-18,n-17,n,n-1);
+                }
+            }
+        }
+        // Coronal section through paired nasal fossae. A continuous medial
+        // septum, floor and folded lateral walls replace the old circular tube.
+        void Nose(float rinse,float open,float time)
+        {
+            for(int side=-1;side<=1;side+=2)
+            {
+                for(int j=0;j<=96;j++)
+                {
+                    float t=j*Mathf.PI/48, sn=Mathf.Sin(t), co=Mathf.Cos(t);
+                    float y=40*sn;
+                    float inner=6+.6f*Mathf.Sin(y*.1f);
+                    float outer=35-.20f*(y+4);
+                    float concha=18*Bell(y+18,10)+14*Bell(y-6,9)+7*Bell(y-23,6);
+                    float a=inner+(outer-inner)*.5f, b=(outer-inner)*.5f;
+                    float edge=a+b*co;
+                    // Continue the medial wall into the septum on the cut surface.
+                    float cutEdge=co<0?Mathf.Lerp(edge,4,Mathf.SmoothStep(0,1,-co*5)):edge;
+                    float rib=concha*Mathf.SmoothStep(0,1,Mathf.Max(0,co)*2);
+                    float lumen=edge-rib*(.93f-.38f*open);
+                    float wallX=Mathf.Lerp(a,lumen,.60f+.34f*open);
+                    float mucus=1.5f*(1-rinse)*(.7f+.27f*Mathf.Sin(7*t+time*.36f));
+                    float surface=Mathf.Lerp(a,wallX,1-mucus*.09f);
+                    float light=.81f+.12f*sn-.1f*co;
+                    void Point(float x,float h,float z,Color c,float l) =>
+                        Vertex(new Vector3(side*x,h,z),c,l);
+                    Point(cutEdge,y,19,wall,.36f);
+                    Point(cutEdge,y,-13,wall,light*.68f);
+                    Point(wallX,y*(.84f+.12f*open),-13,lining,light);
+                    Point(surface,y*(.84f+.12f*open)-mucus*sn,-13,new Color(.96f,.83f,.57f),light);
+                    float height=y*(.84f+.12f*open)-mucus*sn;
+                    Point(surface,height,-12.98f,wall,light*.24f);
+                    Point(surface,height,7,wall,.055f);
+                    int n=vertices.Count-6;
+                    if(j>0)for(int m=0;m<5;m++)
+                        if(m!=3)Quad(n-6+m,n+m,n+m+1,n-5+m);
+                }
+                // Vascular tissue follows the lateral folds. The channels narrow as swelling subsides.
+                Vector3 prev=default;
+                for(int j=0;j<=42;j++)
+                {
+                    float y=-28+57*j/42f;
+                    float co=Mathf.Sqrt(1-y*y/1600);
+                    float inner=6+.6f*Mathf.Sin(y*.1f),outer=35-.20f*(y+4);
+                    float a=(inner+outer)*.5f,edge=a+(outer-inner)*.5f*co;
+                    float rib=18*Bell(y+18,10)+14*Bell(y-6,9)+7*Bell(y-23,6);
+                    float x=Mathf.Lerp(a,edge-rib*(.93f-.38f*open),.60f+.34f*open);
+                    Vector3 v=new Vector3(side*Mathf.Lerp(x,edge,.57f),y*(.92f+.06f*open),-13.2f);
+                    if(j>0)Rod(prev,v,.26f+(1-open)*.55f,new Color(.56f,.085f,.13f));
+                    prev=v;
+                }
+                for(int i=0;i<3;i++)
+                {
+                    float z=Mathf.Repeat(time*(8+10*open)+11*i,33)-20;
+                    float x=side*(15+i*1.35f);
+                    var start=new Vector3(x,-18+i*6,z);
+                    Rod(start,start+new Vector3(-side*1.7f,1.9f+3*open,5+7*open),.49f,blue);
+                }
+            }
+            // Join the cut septal surface under the bridge.
+            for(int i=0;i<=24;i++)
+            {
+                float y=-40+80*i/24f,half=5.9f+.6f*Mathf.Sin(y*.1f);
+                Vertex(new Vector3(-half,y,-12.8f),lining,.68f);
+                Vertex(new Vector3(0,y,-12.9f),bone,.94f);
+                Vertex(new Vector3(half,y,-12.8f),lining,.68f);
+                int n=vertices.Count-3;
+                if(i>0){Quad(n-3,n-2,n+1,n);Quad(n-2,n-1,n+2,n+1);}
+            }
+        }
+        static float Bell(float d,float w)=>Mathf.Exp(-d*d/(w*w));
+        // A longitudinal membrane section with a fusion pore. The inner
+        // lumen opens first and the insulin trace exits into extracellular fluid.
+        void Secretion(float p,float time)
+        {
+            float t=Mathf.Repeat(time*(p>=4?.075f:.19f),1);
+            float pore=Ease(.26f,.48f,t)*(1-Ease(.7f,.95f,t));
+            float y=-29+15*Ease(0,.27f,t);
+            Membrane(0,pore*12,0);
+            for(int side=-1;side<=1;side+=2)
+            {
+                Vector3 prev=default;
+                for(int j=0;j<=16;j++)
+                {
+                    float a=Mathf.PI*(j/16f)*(1-.24f*pore);
+                    var q=new Vector3(side*15*Mathf.Sin(a),y-15*Mathf.Cos(a),1);
+                    if(j!=0)Rod(prev,q,1.42f,purple);
+                    prev=q;
+                }
+            }
+            float h=Mathf.Lerp(y,42,Ease(.37f,.94f,t));
+            Molecule(3,new Vector3(0,h,-2),.64f,Quaternion.Euler(12,65*t,10));
+        }
+        void Vessel(float relaxed,bool plaque,float time)
+        {
+            float lumen=plaque?23:16+11*relaxed;
+            for(int i=0;i<=64;i++)
+            {
+                float a=i*Mathf.PI/32, x=Mathf.Cos(a),y=Mathf.Sin(a);
+                float fatty=plaque?Mathf.Pow(.5f+.5f*x,4):0;
+                float r=lumen-20*fatty;
+                float l=.76f+.17f*y-.12f*x;
+                void Ring(float radius,float z,Color c,float intensity)=>
+                    Vertex(new Vector3(x*radius,y*radius,z),c,l*intensity);
+                Ring(42,19,dark,.61f);Ring(42,-18,wall,.72f);
+                Ring(38,-18,lining,.96f);Ring(36,-18,wall,1);
+                Ring(lumen+3,-18,wall,.64f);Ring(lumen+2,-18,lining,.98f);
+                Ring(lumen,-18,fatty>.08f?gold:lining,.9f);
+                Ring(r,-18,fatty>.08f?gold:lining,.84f);Ring(r-1,-18,lining,1);
+                Ring(r-1,19,dark,.76f);
+                int n=vertices.Count-10;
+                if(i>0)for(int j=0;j<9;j++)Quad(n+j-10,n+j,n+j+1,n+j-9);
+            }
+            for(int i=0;i<5;i++)
+            {
+                float t=Mathf.Repeat(time*.29f+i*.2f,1);
+                float x=plaque?-10:6*circle[i*10].x;
+                BloodCell(new Vector3(x,circle[i*10].y*7,25-51*t),5.7f,i*39+time*11);
+            }
+        }
+        // Curved envelopes with individual surface proteins. The same
+        // tessellation supports lipoprotein shells and actuator-bound particles.
+        void Envelope(Vector3 at,float r,bool flu)
+        {
+            const int columns=16;
+            for(int j=-12;j<=12;j+=3)
+            {
+                var h=circle[(48+j)%48];
+                for(int i=0;i<=columns;i++)
+                {
+                    var q=circle[(i*3)%48];
+                    var n=new Vector3(q.x*h.x,h.y,q.y*h.x);
+                    var p=at+r*(1+.055f*circle[(i*9+j+48)%48].x)*n;
+                    Vertex(p,flu?new Color(.25f,.46f,.64f):gold,.76f+.19f*n.y-.19f*n.z);
+                    int k=vertices.Count-1;
+                    if(j>-12 && i>0)Quad(k-columns-2,k-columns-1,k,k-1);
+                }
+            }
+            for(int i=0;i<25;i++)
+            {
+                var y=1-(i+.5f)*2/25;
+                var t=circle[(i*19)%48]*Mathf.Sqrt(1-y*y);
+                var n=new Vector3(t.x,y,t.y);
+                var tip=at+r*1.29f*n;
+                Rod(at+r*.88f*n,tip,r*.058f,flu?lining:bone,4);
+                if(flu)Rod(tip,tip+r*n*.15f,r*.108f,(i%4==0)?gold:lining,4);
+            }
+        }
+        void Airway(float time,float inhibited)
+        {
+            // Adjacent columnar cells share their borders. Cilia arise on
+            // the apical side. No external nuclear markers are drawn.
+            for(int j=0;j<9;j++)
+            {
+                float x=(j-4)*11.5f;
+                for(int row=0;row<=10;row++)
+                {
+                    float t=row/10f;
+                    for(int i=0;i<=8;i++)
+                    {
+                        float f=i/8f;
+                        float xx=x+11.5f*(f-.5f)+1.55f*Mathf.Sin(t*5);
+                        float yy=-41+35*t+Mathf.Sin(xx*.17f)*2;
+                        float depth=-4*Mathf.Sin(f*Mathf.PI);
+                        Vertex(new Vector3(xx,yy,depth),lining,(.57f+.19f*t-depth*.043f)*(j%2==0?1:.91f));
+                        int k=vertices.Count-1;
+                        if(i>0&&row>0)Quad(k-10,k-9,k,k-1);
+                        if(row==10 && i<8)
+                        {
+                            float wave=Mathf.Sin(time*4+xx*.11f);
+                            var a=new Vector3(xx,yy,0);var b=a+new Vector3(.35f*wave,3,0);
+                            Rod(a,b,.32f,bone,4);Rod(b,b+new Vector3(1.7f*wave,3,0),.24f,bone,4);
+                        }
+                    }
+                }
+            }
+            for(int j=-2;j<=2;j++)
+            {
+                float t=Mathf.Repeat(time*.118f+(j+2)*.21f,1);
+                float release=j==2?1:1-inhibited;
+                var centre=new Vector3(j*20,7+34*t*release,1);
+                Envelope(centre,5.7f,true);
+                if(release<.45f)Rod(new Vector3(j*20,-5,1),centre,.51f,gold);
+            }
+        }
+        void CaptureParticle(int i,float p,float time)
+        {
+            float t=Mathf.Repeat(time*.14f+.31f*i,1);
+            float strength=i==0?1:Ease(2.15f,2.9f,p);
+            float x=i*33;
+            for(int side=-1;side<=1;side+=2)
+            {
+                var a=new Vector3(x,-18,0);var b=a+new Vector3(side*5,10,0)*strength;
+                var c=b+new Vector3(side*3,8,2)*strength;
+                if(strength>.01f){Rod(a,b,1.8f,mint);Rod(b,c,1.25f,mint);}
+            }
+            float y=Mathf.Lerp(34,-1,Ease(.05f,.61f,t)) - 34*Ease(.67f,.99f,t)*strength;
+            Envelope(new Vector3(x+(1-strength)*11*t,y+(1-strength)*18,-6),6.1f,false);
         }
 
         void Draw(string id,float p,float time)
         {
-            float care=Ease(1.12f,1.87f,p), drug=Ease(2.16f,2.88f,p), effect=Ease(3.04f,3.8f,p);
-            if(id=="care-pressure" || id=="care-cold")
+            float rinse=Ease(1.05f,1.88f,p), drug=Ease(2.15f,2.88f,p), effect=Ease(3.04f,3.8f,p);
+            switch(id)
             {
-                bool pressure=id=="care-pressure", cold=id=="care-cold";
-                float open=.62f*drug+.38f*effect;
-                float lumen=(pressure?16:12)+open*13;
-                float band=cold?36:23+open*8;
-                Tube(band,39,-10,wall);
-                Tube(lumen,band,-11,lining,pressure?0:8,pressure?0:2*(1-open));
-                if(cold && care<1) Tube(lumen-3.6f*(1-care),lumen,-12,gold,8,2*(1-open));
-                for(int i=0;i<5;i++)
-                {
-                    float t=Mathf.Repeat(time*.42f+i*.2f,1);
-                    float r=Mathf.Sin(t*Mathf.PI);
-                    float x=3-6*t+circle[i*10].x*(lumen-6)*.52f;
-                    float y=circle[i*10].y*(lumen-6)*.59f;
-                    Oval(x,y,15-33*t,(pressure?5:1.9f)*r,(pressure?2:1.4f)*r,2*r,pressure?dark:blue,.45f);
-                }
-            }
-            else if (id=="hormone-insulin" || id=="hormone-vasopressin")
-            {
-                bool secretion=id=="hormone-insulin" && p<2;
-                bool water=id=="hormone-vasopressin";
-                // Local bilayer with transport sites. Secretion goes out of the
-                // cell, while water or glucose enters through membrane proteins.
-                for (int i=-6; i<=6; ++i)
-                {
-                    float x=8*i;
-                    Oval(x,-10,0,4.2f,6,6,lining);
-                    Oval(x,-21,0,4.2f,6,6,wall);
-                }
-                for (int i=-2; i<=2; ++i)
-                {
-                    float x=i*20;
-                    float t=Mathf.Repeat(time*.29f+i*.21f,1);
-                    float r=Mathf.Sin(t*Mathf.PI)*(water?2.3f:3.3f);
-                    if (!secretion)
+                case "care-cold":
+                    Nose(rinse,.54f*drug+.46f*effect,time);break;
+                case "care-rhinitis":
+                    if(p<2){Nose(rinse,.16f,time);break;}
+                    Membrane(-18,0,3,true);
+                    for(int j=-1;j<=1;j++)
                     {
-                        float insert=water ? Ease(2.1f,2.7f,p) : Ease(3.05f,3.55f,p);
-                        for (int side=-1;side<=1;side+=2)
-                            Oval(x+side*4,-32+17*insert,-7,3,9,5,purple);
-                        Oval(x,27-59*t*insert,-9,r,r,r,water?blue:gold);
+                        float x=j*29;
+                        for(int s=-1;s<=1;s+=2)
+                        {
+                            Rod(new Vector3(x+3*s,-23,0),new Vector3(x+s*7,-7,0),2.1f,mint);
+                            Rod(new Vector3(x+s*7,-7,0),new Vector3(x+s*4,-3,0),1.8f,mint);
+                        }
+                        float block=j==1?0:drug;
+                        if(block>0)Rod(new Vector3(x-6*block,0,0),new Vector3(x+6*block,0,0),2.7f,purple);
+                        Molecule(2,new Vector3(x,4+14*block+18*(.5f+.5f*Mathf.Cos(1.3f*time+j)),0),2,Quaternion.Euler(23,56,time*10));
                     }
-                    else
+                    break;
+                case "care-flu":Airway(time,drug);break;
+                case "care-pressure":Vessel(.62f*drug+.38f*effect,false,time);break;
+                case "care-coronary":
+                    if(p<2||p>=4)Vessel(0,true,time);
+                    else{Membrane(-19,0,0,true);for(int j=-1;j<=1;j++)CaptureParticle(j,p,time);}
+                    break;
+                case "care-depression":case "care-anxiety":
+                    Membrane(22,15,0);Membrane(-31,0,0,true);
+                    Molecule(6,new Vector3(0,20,0),.51f,Quaternion.Euler(0,0,180));
+                    if(drug>.01f)Rod(new Vector3(-6*drug,12,-12),new Vector3(6*drug,12,-12),2.3f,purple);
+                    for(int i=0;i<3;i++)
                     {
-                        Oval(x,-29+19*Ease(0,.4f,t),-8,6*(1-Ease(.3f,.62f,t)),6,5,purple);
-                        Oval(x,-30+60*t,-12,r,r,r,mint);
+                        float t=Mathf.Repeat(time*.14f+i*.333f,1);
+                        Molecule(1,new Vector3((i-1)*25*(1-t*(1-drug)),Mathf.Lerp(-13,35-33*drug,t),-13),1.42f,Quaternion.Euler(14,32*t,i*25));
                     }
-                }
-            }
-            else if(id=="care-flu")
-            {
-                for(int i=-2;i<=2;++i)
-                {
-                    float x=i*22;
-                    Oval(x,-17,0,12,21,13,lining);
-                    Oval(x,-20,-11,6,8,4,purple);
-                    float t=Mathf.Repeat(time*.18f+(i+2)*.2f,1);
-                    float y=9+30*t*(i==2?1:1-drug);
-                    float scale=i==2?1:1-Ease(.82f,1,t)*(1-drug);
-                    Oval(x,y,-4,5*scale,5*scale,5*scale,blue);
-                    for(int j=0;j<6;++j) Oval(x+circle[j*8].x*5*scale,y+circle[j*8].y*5*scale,-4,scale,scale,scale,gold);
-                }
-            }
-            else if(id=="care-diabetes")
-            {
-                // Blood lane with two independent fluxes. The blue muscle
-                // takes glucose up and the liver below supplies it.
-                for (int j=-1;j<=1;j++)
-                    Oval(0,23+j*6,0,53,4,8,blue);
-                for (int j=-2;j<=2;j++)
-                    Oval(j*20,-25,0,11,11,10,wall);
-                for (int j=0;j<9;j++)
-                {
-                    float t=Mathf.Repeat(time*.22f+j/9f,1);
-                    bool uptake=j%2==0;
-                    float y=uptake ? 2+care*20*t : -23+21*t*(1-drug);
-                    float r=2.9f*Mathf.Sin(Mathf.PI*t);
-                    Oval(-44+j*11,y,-11,r,r,r,gold);
-                }
-            }
-            else
-            {
-                bool ldl=id=="care-coronary", allergy=id=="care-rhinitis";
-                // Capture at a liver cell, receptor occupancy in the nasal
-                // lining, or a two-terminal synapse with uptake transporters.
-                Oval(0,-31,0,58,18,18,ldl?wall:lining);
-                if (!ldl && !allergy) Oval(0,32,0,55,18,18,blue);
-                for(int i=-2;i<=2;++i)
-                {
-                    float x=i*18, y=-13-3*i*i*.42f;
-                    bool fixedSite=i==0 || i==2;
-                    float site=ldl && !fixedSite ? drug : 1;
-                    float block=ldl || i==2?0:drug;
-                    if(site>.001f)
+                    break;
+                case "hormone-vasopressin": Transport(true,p,time); break;
+                case "hormone-insulin":
+                    if(p>=1&&p<2||p>=4){Secretion(p,time);break;}
+                    if(p>=3){Transport(false,p-3,time);break;}
+                    if(p>=2)
                     {
-                        for(int side=-1;side<=1;side+=2)
-                            Oval(x+side*4,y,-9,2,7*site,3,purple,-side*.29f);
-                        if(block>0) Oval(x,y+3,-11,4*block,3*block,3*block,mint);
+                        // Show a resolved five-residue segment of the polymer.
+                        // Free glucose is a precursor, not the direct glycosyl donor.
+                        float yaw=22*Mathf.Sin(time*.58f);
+                        Molecule(7,new Vector3(0,0,0),3.7f,Quaternion.Euler(12,yaw,9));
+                        break;
                     }
-                    float t=Mathf.Repeat(time*.27f+(i+2)*.21f,1);
-                    float progress=Ease(.25f,.9f,t);
-                    float stop=ldl?1-site:block;
-                    float target=allergy?y+4:y-9;
-                    float from=ldl || allergy ? 30:8;
-                    float at=Mathf.Lerp(from,Mathf.Lerp(target,y+14,stop),progress);
-                    float r=(ldl?5:2.7f)*Ease(0,.12f,t)*(1-Ease(.88f,1,t));
-                    Oval(x,at,-12,r,r,r,gold);
-                }
+                    Membrane(-7,0,0);
+                    for(int j=-5;j<=5;j++)Rod(new Vector3(j*9,-3,0),new Vector3(j*9,13,1),3.7f,lining,8);
+                    for(int j=-1;j<=1;j++)Molecule(0,new Vector3(j*26,35-67*Mathf.Repeat(time*.16f+j*.333f,1),-10),1.85f,Quaternion.Euler(8,24,j*22));
+                    break;
+                case "care-diabetes":
+                    if(p<2){Transport(false,p-1,time);break;}
+                    Membrane(0,0,1,true);
+                    for(int j=-1;j<=1;j++)
+                    {
+                        float t=Mathf.Repeat(time*.19f+j/3f,1);
+                        float f=j==0?1:1-drug;
+                        Molecule(0,new Vector3(29*j,-34+69*t*f,-8),1.9f,Quaternion.Euler(14,13+time*8,j*15));
+                    }
+                    break;
             }
         }
     }

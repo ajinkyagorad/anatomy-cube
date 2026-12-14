@@ -51,10 +51,10 @@ namespace Anatomy
             {
                 int slot = i;
                 var sc = m_Scenarios[m_Treatments[i]];
-                var button = menu.Add(sc.Name, i % 2 == 0 ? -.079f : .079f, y, .153f,
-                    () => PlayTreatment(slot), () => m_TreatmentSlot == slot, null, .033f, AnatomyCubeMenu.Kind.Demo, sc.Icon);
+                var button = menu.Add(sc.Name, (i%3-1)*.106f, y, .102f,
+                    () => PlayTreatment(slot), () => TreatmentPlaying && m_TreatmentSlot == slot, null, .029f, AnatomyCubeMenu.Kind.Demo, sc.Icon);
                 button.Tip = sc.Title;
-                if (i % 2 == 1 || i + 1 == m_Treatments.Count) y -= .037f;
+                if (i%3==2 || i+1==m_Treatments.Count) y -= .031f;
             }
             menu.LiveLine(() => AtlasTitle(SelectedTreatment), y, .010f, .022f);
             y -= .035f;
@@ -70,22 +70,7 @@ namespace Anatomy
                     .033f, AnatomyCubeMenu.Kind.Choice), "Jump to this part of the explanation.");
             }
             y -= .039f;
-            T(menu.Slider(0, y, .305f, .013f, () => TreatmentPlaying ? StoryFraction : 0,
-                f => { if (TreatmentPlaying) SeekFraction(f); }, StepMarks), "Seek through the narrated anatomy.");
-            y -= .039f;
-            var action = AnatomyCubeMenu.Kind.Action;
-            T(menu.Add("BACK", -.126f, y, .058f, () => { if (TreatmentPlaying) PrevStep(); }, null, null, .033f, action), "Previous step.");
-            T(menu.Add("PLAY", -.063f, y, .058f, () => { if (TreatmentPlaying) TogglePlay(); else PlayTreatment(m_TreatmentSlot); },
-                null, () => TreatmentPlaying && !m_Paused && !m_Story.Ended ? "PAUSE" : "PLAY", .033f, action), "Play or pause.");
-            T(menu.Add("NEXT", 0, y, .058f, () => { if (TreatmentPlaying) NextStep(); }, null, null, .033f, action), "Next step.");
-            T(menu.Add("REPLAY", .063f, y, .058f, () => PlayTreatment(m_TreatmentSlot), null, null, .033f, action), "Replay.");
-            T(menu.Add("STOP", .126f, y, .058f, StopStory, null, null, .033f, action), "Return to the reference view.");
-            y -= .04f;
-            T(menu.SwapButton(-.137f, y, .03f, ToggleVoice, () => VoiceOff, "speaker", "speaker-muted"), "Narration on or off.");
-            T(menu.Slider(-.041f, y, .123f, .011f, () => SpeedFraction, SetSpeedFraction, () => s_SpeedMarks), "Playback speed.");
-            menu.LiveLabel(() => m_HormoneSpeedLabels[m_SpeedIdx], .052f, y, .05f);
-            T(menu.Add("ZOOM", .119f, y, .075f, CycleZoomMode, null, () => ZoomModeNames[StoryZoomMode],
-                .031f, AnatomyCubeMenu.Kind.Choice), "Change anatomy framing.");
+            y = BuildLessonControls(y, () => TreatmentPlaying, () => PlayTreatment(m_TreatmentSlot));
             AnatomyCubePanel_FitHand(HandTreatments, y - .022f);
             menu.BakeIcons(HandTreatments);
             menu.AddPage = saved;

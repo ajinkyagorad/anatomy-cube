@@ -60,6 +60,7 @@ namespace Anatomy
             public float Tail = 0.6f;    // seconds the activation lingers after End
             public string Say;           // narration: spoken, and shown while the step runs
             public int SignalRole;
+            public bool Circulation;
             public float VoiceLength;    // 1x narration length in seconds (0 = none or unknown)
             public float Dim = -1f;      // overrides the sequence's dimming while it runs
             public string Callout;
@@ -675,7 +676,7 @@ namespace Anatomy
         {
             m_Lesson = Lesson.None;
             m_MotionRole.Clear();
-            if ((s.Category == "hormones" || s.Category == "treatments") && s.Beats.Length == 5)
+            if ((s.Category == "hormones" || s.Category == "treatments") && (s.Beats.Length == 5 || (s.Beats.Length>5 && s.Beats[5].Circulation)))
             {
                 m_Lesson = Lesson.Guided;
                 for (int i=0; i<5; ++i) m_CueTime[i] = s.Beats[i].Start;
@@ -993,7 +994,7 @@ namespace Anatomy
             var b = new Bounds(); any = false;
             if (Current == null) return b;
             var run = new List<int>();
-            foreach (int k in m_Live) if (m_Clock <= Current.Beats[k].End) run.Add(k);
+            foreach (int k in m_Live) if (!Current.Beats[k].Circulation && m_Clock <= Current.Beats[k].End) run.Add(k);
             if (run.Count == 0) run.AddRange(m_Live);
             if (newestOnly && run.Count > 1) { int last = run[0]; foreach (int k in run) if (Current.Beats[k].Start >= Current.Beats[last].Start) last = k; run.Clear(); run.Add(last); }
             bool l = false, r = false;

@@ -77,7 +77,8 @@ namespace Anatomy
         {
             var K = AnatomyCubeMenu.Kind.Choice; var Tg = AnatomyCubeMenu.Kind.Toggle;
             m_HandMenu.AddPage = HandLens;
-            m_HandMenu.Heading("BODY", y + 0.002f); y -= 0.02f;
+            m_HandMenu.LiveLine(() => "BODY    /    " + ActiveAtlas, y + .002f, .0085f, .017f);
+            y -= .024f;
             string[] views = { "SKELETON", "SKELETON + SKIN", "LENS ONLY" };
             string[] viewTips = { "Around the lens: the skeleton.", "Around the lens: the skeleton and the glass skin, every tissue in the lens.", "Nothing but the lens." };
             for (int k = 0; k < 3; k++) { int v = k; T(m_HandMenu.Add(views[k], (k - (BodyPartsOnly ? 1f : 1.5f)) * (BodyPartsOnly ? 0.106f : 0.080f), y, BodyPartsOnly ? 0.103f : 0.077f, () => { StopStory(); SetView(v); }, () => View == v, null, 0.029f, K), viewTips[k]); }
