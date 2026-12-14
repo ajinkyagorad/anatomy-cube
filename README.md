@@ -18,7 +18,9 @@ This private repository tracks the application source, shaders, package versions
 | Hormones | Follow a signal from gland to target and feedback. Select an organ on the timeline to revisit a step. | 12 lessons with 60 steps and eight narration speeds |
 | [Treatments](docs/Treatments.md) | Follow symptoms, care, medicine, response and limits on the body using the same viewer as How It Works. | 10 lessons with 50 steps |
 
-The last recorded production build was **0.2.80 (20081)** on 7 December 2026. It includes all 26 cellular films. Krebs ships in the APK and four required Meta content files supply the other 25 films without a separate purchase. The body switch, Hormones and Treatments pages are development features. Older store integration code remains in the source.
+The last recorded production build was **0.2.80 (20081)** on 7 December 2026. It includes all 26 cellular films. Krebs ships in the APK and four required Meta content files supply the other 25 films without a separate purchase.
+
+**Private Quest 0.2.81 (20082)** adds the body switch and the Hormones and Treatments libraries to the Android player. The APK contains the two bodies, 22 lessons and Krebs. The private server edition uses four local files for the other 25 films. Existing compatible files can be reused. The original atlas remains the default. Choose **Explore → Body → BP3D** for the alternate model. Nine complete lessons support the alternate atlas. Headset performance and hand tracking still require a physical Quest test.
 
 Both new libraries run in the body. The wrist and main panels contain controls and captions. The story clock drives the organ surfaces, local tissue detail and ordinary anatomy magnification, even when the controls are hidden.
 
@@ -63,6 +65,8 @@ The [sequence schema](docs/anatomy-sequence-1.schema.json) travels with the code
 The [Hugging Face release](https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data) contains changed anatomy meshes and a reconstruction recipe. It covers part of the content above. The app reads prepared local files. Cloning this repository does not initiate a data download.
 
 ## Validate a content build
+
+After building the Quest player in the full workspace, run `python3 -B tools/check_quest_lessons.py /path/to/AnatomyCube-v0.2.81.apk`. This [package check](tools/check_quest_lessons.py) reads the actual Android archive, validates the approved anatomy banks, compares the lesson index, scenarios and Oggs to the authored content and checks for runtime symbols in IL2CPP metadata. Run the separate package identity, signing, permissions, film and device checks as well. Desktop Unity results alone cannot establish what shipped in an APK.
 
 In the complete workspace, use a Python environment with NumPy and run `python3 tools/check_bodyparts.py`. For the story audit, copy `tools/atlas_review/AnatomicalReview.cs` into `Assets/Anatomy/Scripts/` and `HormonePlayCheck.cs` into `Assets/ServerBuild/Editor/` in a disposable Unity copy only.
 
