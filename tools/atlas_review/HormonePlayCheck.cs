@@ -11,7 +11,7 @@ public static class HormonePlayCheck
 {
     const string Key = "CubeTest.Hormone";
     static double deadline;
-    static int step, cue, lesson, frames;
+    static int step, cue, lesson, frames, filmIndex;
     static bool treatments, requested, spot, cuts;
     static bool Parts => Environment.GetEnvironmentVariable("CUBE_AUDIT_BP") == "1";
     static readonly string[] ExpectedParts = {
@@ -65,6 +65,8 @@ public static class HormonePlayCheck
         try {
             if (EditorApplication.timeSinceStartup > deadline) throw new Exception($"timeout phase {step} lesson {lesson} cue {cue}");
             if (!EditorApplication.isPlaying || EditorApplication.isCompiling || frames>Time.frameCount) return;
+            if (Environment.GetEnvironmentVariable("CUBE_AUDIT_ANDROID_NAMES")=="1")
+                AnatomyCubeSection.CellApkNames=true;
             var cube = UnityEngine.Object.FindAnyObjectByType<AnatomyCubeSection>();
             if (cube==null || !cube.Ready || !cube.IndexReady) return;
             T Get<T>(string field) => (T)typeof(AnatomyCubeSection).GetField(field,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(cube);
@@ -219,6 +221,32 @@ public static class HormonePlayCheck
                 if(!cube.CellularActive)return;
                 if(cube.CellFilmId!="cardiac-excitation-contraction")throw new Exception("heart film");
                 Debug.Log("PASS heart film from map");
+                if (AnatomyCubeSection.EmbeddedFilmsBuild) {
+                    if (!AnatomyCubeSection.IncludedFilmsBuild || !AnatomyCubeSection.ModulesStartDone ||
+                        AnatomyCubeSection.CellApkListsFilms || AnatomyCubeSection.CellLockedCount()!=0 ||
+                        AnatomyCubeSection.ModulesMounted.Count!=0 || cube.AddonPromptShown ||
+                        Get<object>("m_CellAddonFile")!=null || Get<object>("m_AddonPrompt")!=null ||
+                        menu.Buttons.Any(b=>b.Text=="GET ADD-ON" || b.Text=="BROWSE LOCAL ADD-ON"))
+                        throw new Exception("Standalone build still exposes an add-on path");
+                    Debug.Log("PASS standalone library without locked films, mounts or add-on controls");
+                    step++;
+                    cube.OpenCellFilm(AnatomyCubeSection.CellListed[filmIndex]);
+                    return;
+                }
+                Finish(0);
+            }else if(step==8){
+                var films=AnatomyCubeSection.CellListed;
+                if (cube.AddonPromptShown) throw new Exception("Unexpected prompt for "+films[filmIndex]);
+                if (!cube.CellularActive || cube.CellFilmId!=films[filmIndex]) return;
+                Debug.Log("PASS standalone playback entry "+films[filmIndex]);
+                if (++filmIndex<films.Length) {
+                    cube.OpenCellFilm(films[filmIndex]);
+                    return;
+                }
+                if (AnatomyCubeSection.CellApkNames) {
+                    if (cube.CellFetchMisses!=0) throw new Exception("Android file fallbacks "+cube.CellFetchMisses);
+                    Debug.Log("PASS Android asset paths without fallback names");
+                }
                 Finish(0);
             }
             frames=Math.Max(frames,Time.frameCount+1);

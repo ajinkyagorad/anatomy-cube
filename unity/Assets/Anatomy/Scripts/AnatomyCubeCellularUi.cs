@@ -1766,9 +1766,12 @@ namespace Anatomy
             m_CellAddonTargetFilm = null;
             foreach (string id in ids) if (CellLocked(id)) { m_CellAddonTargetFilm = id; break; }
             bool bar = !IncludedFilmsBuild && m_CellAddonTargetFilm != null;
-            m_CellAddonFile.Hidden = !bar;
-            if (m_CellAddonFile.Chip.gameObject.activeSelf != bar) m_CellAddonFile.Chip.gameObject.SetActive(bar);
-            if (m_CellAddonFile.Label != null && m_CellAddonFile.Label.gameObject.activeSelf != bar) m_CellAddonFile.Label.gameObject.SetActive(bar);
+            if (m_CellAddonFile != null)
+            {
+                m_CellAddonFile.Hidden = !bar;
+                if (m_CellAddonFile.Chip.gameObject.activeSelf != bar) m_CellAddonFile.Chip.gameObject.SetActive(bar);
+                if (m_CellAddonFile.Label != null && m_CellAddonFile.Label.gameObject.activeSelf != bar) m_CellAddonFile.Label.gameObject.SetActive(bar);
+            }
             if (m_CellHeading != null && m_CellHeading.gameObject.activeSelf == bar) m_CellHeading.gameObject.SetActive(!bar);
             const bool addon = false;   // (the chooser line no longer makes room for a button at its left)
             float left = addon ? -0.064f : -(HandW - 0.03f) * 0.5f, right = more ? 0.09f : (addon ? 0.155f : (HandW - 0.03f) * 0.5f);
@@ -1832,17 +1835,21 @@ namespace Anatomy
             // single action as every add-on button (AddonInstallPressed). It is the old INSTALL ADD-ON button of the chooser row, made
             // a full-width bar at the top (m_CellAddonFile: the same object the module self-test presses).
             m_CellBarY = y - CellBarH * 0.5f + 0.004f;
-            float buttonWidth = (HandW - 0.036f) * 0.5f;
-            float offset = (buttonWidth + 0.006f) * 0.5f;
-            float getX = AddonStoreMode ? 0f : -offset;
-            float getWidth = AddonStoreMode ? HandW - 0.03f : buttonWidth;
-            m_CellHeading = m_HandMenu.Heading("CELLULAR", m_CellBarY, getX, getWidth);
-            m_CellAddonFile = m_HandMenu.Add(AddonInstallLabel, getX, m_CellBarY, getWidth, () => AddonGetFor(m_CellAddonTargetFilm),
-                () => ModulePicking || IapBusy, () => AddonLabelFor(m_CellAddonTargetFilm), CellBarH, AnatomyCubeMenu.Kind.Action);
-            m_CellAddonFile.NoGhost = true;
-            m_CellAddonFile.Tint = new Color(.55f, .42f, .12f);
-            if (!AddonStoreMode) AddBrowseButton(m_HandMenu, offset, m_CellBarY, buttonWidth, CellBarH);
-            if (m_CellAddonFile.Label != null) m_CellAddonFile.Label.fontSizeMax = 11f;
+            if (IncludedFilmsBuild) m_CellHeading = m_HandMenu.Heading("CELLULAR", m_CellBarY, 0f, HandW - 0.03f);
+            if (!IncludedFilmsBuild)
+            {
+                float buttonWidth = (HandW - 0.036f) * 0.5f;
+                float offset = (buttonWidth + 0.006f) * 0.5f;
+                float getX = AddonStoreMode ? 0f : -offset;
+                float getWidth = AddonStoreMode ? HandW - 0.03f : buttonWidth;
+                m_CellHeading = m_HandMenu.Heading("CELLULAR", m_CellBarY, getX, getWidth);
+                m_CellAddonFile = m_HandMenu.Add(AddonInstallLabel, getX, m_CellBarY, getWidth, () => AddonGetFor(m_CellAddonTargetFilm),
+                    () => ModulePicking || IapBusy, () => AddonLabelFor(m_CellAddonTargetFilm), CellBarH, AnatomyCubeMenu.Kind.Action);
+                m_CellAddonFile.NoGhost = true;
+                m_CellAddonFile.Tint = new Color(.55f, .42f, .12f);
+                if (!AddonStoreMode) AddBrowseButton(m_HandMenu, offset, m_CellBarY, buttonWidth, CellBarH);
+                if (m_CellAddonFile.Label != null) m_CellAddonFile.Label.fontSizeMax = 11f;
+            }
             y -= CellBarH + 0.002f;
             // The film chooser (0.2.55; see "the film chooser" above). Only finished, narrated films are listed (owner, 16 Nov); the
             // raw pathway library (Scripts/Mech) is kept in the app but has no button.

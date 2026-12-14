@@ -921,7 +921,7 @@ namespace Anatomy
             BuildDetail();
             BuildTooltip();
             BuildFeedback();
-            BuildAddonPrompt();   // 0.2.63: GET ADD-ON at a pressed locked film
+            if (!IncludedFilmsBuild) BuildAddonPrompt();
             BuildSideLetters();
             RefreshSwatches();
             // Round 12: buttons that open a sheet are not switches - they never ghost (faint would read as unavailable).

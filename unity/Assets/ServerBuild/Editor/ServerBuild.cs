@@ -197,8 +197,8 @@ public static class ServerBuild
     // One version line (owner, 15 Nov 2026: "no alpha / beta labels ... continue the store numbering"): the store has
     // 0.2.50 (code 20051); Cellular and surgery are added on top of it as 0.2.51, 0.2.52, ... The two test builds named
     // 0.3.0-alpha1 / -alpha2 (codes 20300, 20301) were never published; a headset holding one must uninstall it once.
-    const string CubeVersion = "0.2.81";
-    const int CubeCode = 20082;
+    const string CubeVersion = "0.2.82";
+    const int CubeCode = 20083;
     const string CubeLabel = "";         // never a label again; kept so the file name line below stays as it was
 
     // A runtime view change is not a distribution switch. This private variant
@@ -314,13 +314,37 @@ public static class ServerBuild
         bool devBuild = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cubeDevBuild") >= 0 || System.Environment.GetEnvironmentVariable("CUBE_DEV_BUILD") == "1";
         bool privateServer = devBuild || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cubePrivateServer") >= 0 || System.Environment.GetEnvironmentVariable("CUBE_PRIVATE_SERVER") == "1";
         bool metaStore = !privateServer;
-        bool includedFilms = metaStore && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cubeIncludedFilms") >= 0;
+        // Both distributions include the complete library. Private installs must
+        // run from the APK alone. Meta provides required install-time files.
+        bool includedFilms = metaStore && !partsOnly;
+        bool embeddedFilms = privateServer && !partsOnly;
+        if (embeddedFilms || includedFilms)
+        {
+            string root = Path.Combine(Application.streamingAssetsPath, "anatomy-cube", "cellular");
+            bool split = File.Exists(Path.Combine(root, "apk-films.json"));
+            if (split != includedFilms)
+                throw new BuildFailedException(embeddedFilms
+                    ? "Private Quest builds require all films in the APK. Use tools/stage_quest_films.py."
+                    : "Stage the included Meta content files and starter manifest before a store build.");
+            if (!File.Exists(Path.Combine(root, "catalogue.json")))
+                throw new BuildFailedException("Missing cellular catalogue");
+            if (embeddedFilms)
+            {
+                foreach (var id in Anatomy.AnatomyCubeSection.CellListed)
+                    if (!File.Exists(Path.Combine(root, id, "film.json")))
+                        throw new BuildFailedException("Missing embedded film: " + id);
+                if (Directory.EnumerateFiles(root, "*.acm", SearchOption.AllDirectories).Any())
+                    throw new BuildFailedException("Unexpected external film archive in a standalone build");
+            }
+        }
         var cubeDefines = new System.Collections.Generic.List<string>(oldDefines.Split(';'));
-        cubeDefines.RemoveAll(d => d == "" || d == "ANATOMY_CUBE_PLATFORM" || d == "ANATOMY_CUBE_DEV" || d == "ANATOMY_CUBE_META_STORE" || d == "ANATOMY_CUBE_INCLUDED_FILMS");
+        cubeDefines.RemoveAll(d => d == "" || d == "ANATOMY_CUBE_PLATFORM" || d == "ANATOMY_CUBE_DEV" || d == "ANATOMY_CUBE_META_STORE" || d == "ANATOMY_CUBE_INCLUDED_FILMS" || d == "ANATOMY_CUBE_EMBEDDED_FILMS");
         cubeDefines.Add("ANATOMY_CUBE_PLATFORM");
         if (devBuild) cubeDefines.Add("ANATOMY_CUBE_DEV");
         if (metaStore) cubeDefines.Add("ANATOMY_CUBE_META_STORE");
         if (includedFilms) cubeDefines.Add("ANATOMY_CUBE_INCLUDED_FILMS");
+        if (embeddedFilms) cubeDefines.Add("ANATOMY_CUBE_EMBEDDED_FILMS");
+        if (embeddedFilms) Debug.Log("[ServerBuild] Standalone APK: " + Anatomy.AnatomyCubeSection.CellListed.Length + " films");
         Debug.Log("[ServerBuild] Cube distribution: " + (metaStore ? "Meta store" : devBuild ? "private development" : "private server"));
 
         string oldName = PlayerSettings.productName, oldVer = PlayerSettings.bundleVersion;
@@ -365,6 +389,7 @@ public static class ServerBuild
             // "APK screen orientation is not landscape". This editor bundles android-34, so 34 builds offline.
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            Anatomy.EditorTools.AnatomyGeneratorBuildGate.BuildingCubeOnly = true;
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { Anatomy.EditorTools.AnatomySceneBuilder.CubeScenePath },
@@ -384,6 +409,7 @@ public static class ServerBuild
         }
         finally
         {
+            Anatomy.EditorTools.AnatomyGeneratorBuildGate.BuildingCubeOnly = false;
             PlayerSettings.productName = oldName;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, oldId);
             PlayerSettings.bundleVersion = oldVer;

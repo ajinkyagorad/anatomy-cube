@@ -20,7 +20,7 @@ This private repository tracks the application source, shaders, package versions
 
 The last recorded production build was **0.2.80 (20081)** on 7 December 2026. It includes all 26 cellular films. Krebs ships in the APK and four required Meta content files supply the other 25 films without a separate purchase.
 
-**Private Quest 0.2.81 (20082)** adds the body switch and the Hormones and Treatments libraries to the Android player. The APK contains the two bodies, 22 lessons and Krebs. The private server edition uses four local files for the other 25 films. Existing compatible files can be reused. The original atlas remains the default. Choose **Explore → Body → BP3D** for the alternate model. Nine complete lessons support the alternate atlas. Headset performance and hand tracking still require a physical Quest test.
+**Private Quest 0.2.82 (20083)** is a single APK. It includes both atlases, all 26 cellular films, 12 hormone lessons, 10 treatment lessons and their audio. It ignores any old external film files. The previous private build 0.2.81 required four separate files and is superseded. The original atlas remains the default. Choose **Explore → Body → BP3D** for the alternate model. Nine complete lessons support the alternate atlas. Headset performance and hand tracking still require a physical Quest test.
 
 Both new libraries run in the body. The wrist and main panels contain controls and captions. The story clock drives the organ surfaces, local tissue detail and ordinary anatomy magnification, even when the controls are hidden.
 
@@ -66,7 +66,19 @@ The [Hugging Face release](https://huggingface.co/datasets/triton7777/anatomy-cu
 
 ## Validate a content build
 
-After building the Quest player in the full workspace, run `python3 -B tools/check_quest_lessons.py /path/to/AnatomyCube-v0.2.81.apk`. This [package check](tools/check_quest_lessons.py) reads the actual Android archive, validates the approved anatomy banks, compares the lesson index, scenarios and Oggs to the authored content and checks for runtime symbols in IL2CPP metadata. Run the separate package identity, signing, permissions, film and device checks as well. Desktop Unity results alone cannot establish what shipped in an APK.
+### Quest packaging
+
+Use a fresh copy of the full Unity project with blank development credentials, no legacy `AnatomyCubeAddon*.json` resources, no previously generated Gradle project and no `Assets/StreamingAssets` directory. Preserve the source workspace and all former builds. For a private build, run these checks from the content workspace.
+
+```sh
+python3 -B tools/stage_quest_films.py "$ANDROID_PROJECT_COPY"
+# Run ServerBuild.BuildCubeAndroid with -cubePrivateServer in that copy.
+python3 -B tools/check_quest_standalone.py "$SIGNED_APK"
+```
+
+[Staging](tools/stage_quest_films.py) keeps the gzip data intact under the Android filenames. The runtime reads the gzip header and restores the original bytes. The [APK audit](tools/check_quest_standalone.py) checks film references, timing, narration, atlas pins and every packaged Cube file against the original. Check the signature, permissions and device playback separately. In Unity Play Mode, run `HormonePlayCheck.Run` with `-cubeEmbeddedFilms` and both values of `CUBE_AUDIT_BP` (0 and 1).
+
+Meta submission uses a separately staged player with the same app identity. The recorded store layout has Krebs and the film manifest in the APK, plus four required install-time content files. Ogg is the audio format inside the content. Keep store asset delivery separate from private builds. Neither distribution requires a purchase for a film.
 
 In the complete workspace, use a Python environment with NumPy and run `python3 tools/check_bodyparts.py`. For the story audit, copy `tools/atlas_review/AnatomicalReview.cs` into `Assets/Anatomy/Scripts/` and `HormonePlayCheck.cs` into `Assets/ServerBuild/Editor/` in a disposable Unity copy only.
 
