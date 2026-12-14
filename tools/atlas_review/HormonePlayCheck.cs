@@ -143,8 +143,8 @@ public static class HormonePlayCheck
                 // Verify both libraries keep rendering after the wrist or main panel closes.
                 if (cue==2)menu.gameObject.SetActive(false);
                 cube.SeekStory(Mathf.Lerp(cube.Story.StepStart(cue),cube.Story.StepStart(cue+1),
-                    ids[lesson].Id=="hormone-insulin" ? new[]{.22f,.30f,.16f,.80f,.50f}[cue] :
-                    ids[lesson].Id=="hormone-vasopressin" ? new[]{.67f,.46f,.85f,.20f,.22f}[cue] :
+                    ids[lesson].Id=="hormone-insulin" ? new[]{.22f,.30f,.38f,.80f,.50f}[cue] :
+                    ids[lesson].Id=="hormone-vasopressin" ? new[]{.67f,.46f,.85f,.20f,.62f}[cue] :
                     ids[lesson].Id=="care-knee" ? .50f : Mathf.Min(.9f,1.4f/(cube.Story.StepStart(cue+1)-cube.Story.StepStart(cue)))));
                 frames=Time.frameCount+12; step=3;
             }else if(step==3){
@@ -163,8 +163,8 @@ public static class HormonePlayCheck
                     }else{
                         flow++;
                         cube.SeekStory(Mathf.Lerp(cube.Story.StepStart(cue),cube.Story.StepStart(cue+1),
-                    ids[lesson].Id=="hormone-insulin" ? new[]{.22f,.30f,.16f,.80f,.50f}[cue] :
-                    ids[lesson].Id=="hormone-vasopressin" ? new[]{.67f,.46f,.85f,.20f,.22f}[cue] :
+                    ids[lesson].Id=="hormone-insulin" ? new[]{.22f,.30f,.38f,.80f,.50f}[cue] :
+                    ids[lesson].Id=="hormone-vasopressin" ? new[]{.67f,.46f,.85f,.20f,.62f}[cue] :
                     ids[lesson].Id=="care-knee" ? .50f : Mathf.Min(.9f,1.4f/(cube.Story.StepStart(cue+1)-cube.Story.StepStart(cue)))));
                     }
                     frames=Time.frameCount+12;return;
@@ -230,7 +230,7 @@ public static class HormonePlayCheck
                     throw new Exception("Anatomical detail parented to menu");
                 int site=Get<int>("tissueTarget");
                 if(site!=0) {
-                    int anchor=(id=="hormone-insulin" && cue==2) ? 1 :
+                    int anchor=
                         (id=="hormone-vasopressin" && cue==4) ? 3 : cue;
                     var attached=cube.Story.BeatIds(cube.Story.StepBeatIndex(anchor));
                     if(!attached.Contains(site))throw new Exception("Tissue attached to wrong site");

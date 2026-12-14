@@ -1,44 +1,50 @@
 # Endocrine detail in the Quest viewer
 
-Version 0.2.84 changes two of the twelve hormone lessons. Choose **Hormones → Insulin** or **Hormones → Vasopressin**. Use **One box** or the automatic zoom setting to see the tissue detail. Body-only mode deliberately hides magnification. Gripping the viewer rotates the same 3D geometry. The panel controls playback.
+Version 0.2.85 expands **Hormones → Insulin** and **Hormones → Vasopressin**. Choose **One box** or automatic zoom to see the tissue detail. Body-only mode hides magnification. Grip the cube to turn the tissue and inspect the cut surface from the side.
 
-## What to look for
+Each lesson has five chapter buttons. The full script contains [36 insulin and 31 vasopressin segments](../tools/endocrine_chapters.py). Displayed captions, magnification changes and anatomical anchors follow the measured phrase boundaries. There are eight audio speeds. Pausing, replay and seeking use the same timeline.
 
-| Spoken cue | Insulin | Vasopressin |
+| Chapter | Insulin | Vasopressin |
 | --- | --- | --- |
-| 1 | Intestinal source of glucose, followed by a change of scale into the pancreas | Hypothalamic neuron, rough ER and Golgi |
-| 2 | Islet, beta cell, ribosome-bearing ER, proinsulin and Golgi | Granules moving down an axon and release at the posterior pituitary |
-| 3 | C-peptide separation, secretion and portal route toward liver | Circulation toward kidney, cortex and collecting duct |
-| 4 | Cardiopulmonary passage and muscle GLUT4 recruitment | V2 binding, cAMP binding to the regulatory subunit of PKA and delivery of AQP2 |
-| 5 | Revisit the beta cell as secretion falls | Water entry from the lumen and exit toward blood, followed by central feedback |
+| 1 | Jejunal villus, enterocyte brush border, SGLT1, sodium pump, GLUT2 and capillary | Magnocellular neuron, RNA export, rough ER, precursor and Golgi |
+| 2 | Islet, beta cell, synthesis and processing of proinsulin, glucose sensing, potassium and calcium channels | Axonal transport, mature peptide, nerve ending and release into pituitary blood |
+| 3 | Exocytosis, portal route, liver lobule, sinusoid, space of Disse, hepatocyte, receptor signalling and glycogen | Heart, lungs, renal circulation, collecting duct and principal cell |
+| 4 | Hepatic venous drainage, cardiopulmonary passage, vastus lateralis, receptor, GLUT4 insertion and glucose entry | V2, Gs, cyclase, cAMP, protein kinase A and delivery of AQP2 to the apical membrane |
+| 5 | Revisit the islet as secretion falls | AQP2 tetramer, single pore, net water movement, AQP4 exit, nearby blood and retrieval of channels |
 
-The narration clock sets both the visible layer and the anatomical location. A sentence may span two locations. For insulin cue 3 the gland stays selected through cleavage. For vasopressin cue 5 the kidney stays selected during water transport. The steps in the vessel sequences are timed highlights. They do not measure concentrations, individual particle trajectories or transit times. The 12-stage insulin sequence requires the original atlas. The independent DBCLS selection has the organ targets and the microscopic sequence. The 10-stage vasopressin route uses the original atlas on both selections because the alternate body lacks several required targets.
+The 12-stage insulin vessel route needs the original atlas. With BodyParts3D selected, insulin still has organ targets and microscopic views. Vasopressin uses the original atlas on both selections because the alternative lacks required targets. The other ten hormones and the separate cellular films retain their previous mechanisms.
 
-## Scientific scope
+## What to inspect
 
-The [insulin reference](https://www.ncbi.nlm.nih.gov/sites/books/NBK279029/) describes biosynthesis, processing, storage and secretion. ER synthesis and release of an already stored granule take place on different timescales. The model shows a folded reference conformation, the connecting peptide and the two retained chains with their disulfides. It compresses the steps of folding, enzyme cleavage and exocytosis. Calcium triggering is narrated. There is no simulated calcium current or atomistic fusion pore.
+At the kidney the lumen is above the cut cell. The cilium faces that lumen. A vessel runs below the basal membrane. Keep the two compartments distinct. Vasopressin arrives on the blood side. The vesicles insert AQP2 on the opposite face. The same cell returns after the pore view so the user can follow net water transfer through the epithelium. See the [principal cell review](https://pmc.ncbi.nlm.nih.gov/articles/PMC4284417/), [vasopressin physiology](https://www.ncbi.nlm.nih.gov/sites/books/NBK279157/), [AQP2 trafficking](https://pmc.ncbi.nlm.nih.gov/articles/PMC5243240/) and [phosphorylation review](https://pmc.ncbi.nlm.nih.gov/articles/PMC9762968/).
 
-The [vasopressin reference](https://www.ncbi.nlm.nih.gov/sites/books/NBK279157/) and [renal response review](https://pmc.ncbi.nlm.nih.gov/articles/PMC9762968/) describe the secretory and collecting-duct pathways. The axon is a reconstructed segment. The precursor and granule processing are represented as cargo, with the mature peptide visible at release and binding. AQP2 appears at the lumen-facing membrane. AQP4 represents one basolateral exit route. The model omits further intermediates, including G proteins, adenylyl cyclase and individual phosphorylation sites.
+In the insulin lesson follow the two cell types that respond differently to insulin. The hepatic view shows GLUT2, glucokinase and glycogen storage. The muscle view shows movement of GLUT4 to the surface. Islet biosynthesis is compressed into the same timeline as secretion of previously stored granules. See [intestinal transport](https://pmc.ncbi.nlm.nih.gov/articles/PMC7462918/), [insulin synthesis and release](https://www.ncbi.nlm.nih.gov/sites/books/NBK279029/), [hepatic glucose metabolism](https://pmc.ncbi.nlm.nih.gov/articles/PMC7773347/) and [insulin action](https://pmc.ncbi.nlm.nih.gov/articles/PMC4701542/).
 
-Molecular layers show selected deposited conformations. Backbone tubes follow alpha carbons, leaving gaps where coordinates are unresolved. Positions and animation between states are illustrative. Relative sizes change at each magnification. Organelles and cells are reconstructions. The viewer does not model molecular dynamics or give quantitative kinetics.
+## Evidence and limits
 
-| Coordinates | Use |
+The tissue is reconstructed from project-authored geometry, including the CC0 journey models for pancreatic lobule, beta cell, renal cortex, hepatocyte and muscle fibre. Intracellular spaces are opened for visibility. Colours identify structures. Sizes, relative positions, concentrations, rates and particle counts are illustrative. The scene changes scale between reconstructed fields. A vessel highlight denotes a route. The viewer does not track a measured molecule through one continuous anatomical dataset.
+
+| Source coordinates | Representation and limits |
 | --- | --- |
-| [2KQP](https://www.rcsb.org/structure/2KQP) | Proinsulin analogue, first conformer. Residues 1–30 and 66–86 remain connected. The released C-peptide spans 33–63. |
-| [7KH0](https://www.rcsb.org/structure/7KH0) | V2 receptor and vasopressin. Chains R and L retain their relative positions in the bound state. |
-| [1RGS](https://www.rcsb.org/structure/1RGS) | Bovine PKA regulatory fragment and two cAMP sites, used to explain binding. |
-| [4NEF](https://www.rcsb.org/structure/4NEF) and [3GD8](https://www.rcsb.org/structure/3GD8) | Human AQP2 and AQP4. The latter uses deposited biological assembly transforms. |
-| [7WSM](https://www.rcsb.org/structure/7WSM) and [BGC](https://www.rcsb.org/ligand/BGC) | GLUT4 and beta-D-glucopyranose. The path through a fixed transporter is schematic. |
+| [3J7R](https://www.rcsb.org/structure/3J7R), [2KQP](https://www.rcsb.org/structure/2KQP), [3I40](https://www.rcsb.org/structure/3I40) | Mammalian ribosome with Sec61, first conformer of an engineered proinsulin analogue, mature insulin. The C-peptide separates schematically. |
+| [7SL8](https://www.rcsb.org/structure/7SL8), [3WGU](https://www.rcsb.org/structure/3WGU), [4PYP](https://www.rcsb.org/structure/4PYP), [7WSM](https://www.rcsb.org/structure/7WSM) | SGLT1, sodium pump, GLUT1 and GLUT4. The passage through fixed protein conformations is illustrative. |
+| [1V4S](https://www.rcsb.org/structure/1V4S), [6BAA](https://www.rcsb.org/structure/6BAA), [8WE6](https://www.rcsb.org/structure/8WE6) | Glucokinase and representative KATP and calcium channels. Particle motion represents flux. No simulated current or gating trajectory. |
+| [6PXV](https://www.rcsb.org/structure/6PXV), [1IR3](https://www.rcsb.org/structure/1IR3), [7MLK](https://www.rcsb.org/structure/7MLK), [1O6K](https://www.rcsb.org/structure/1O6K), [1I09](https://www.rcsb.org/structure/1I09), [1P2B](https://www.rcsb.org/structure/1P2B) | Bound receptor, separate kinase domain, PI3K, Akt, GSK3 and a short glucan fragment. Association, phosphorylation and chain growth are compressed. |
+| [1MKJ](https://www.rcsb.org/structure/1MKJ), [1SFC](https://www.rcsb.org/structure/1SFC) | Representative kinesin motor and neuronal SNARE core. Trafficking and membrane fusion are schematic. |
+| [7KH0](https://www.rcsb.org/structure/7KH0), [6R3Q](https://www.rcsb.org/structure/6R3Q), [1RGS](https://www.rcsb.org/structure/1RGS) | V2, vasopressin and engineered G protein complex, AC9 as a structural example, bovine PKA regulatory fragment and two cAMP sites. AC9 illustrates cyclase organization and does not specify the principal cell isoform. |
+| [4NEF](https://www.rcsb.org/structure/4NEF), [3GD8](https://www.rcsb.org/structure/3GD8) | Human AQP2 and AQP4. Chain A coordinates guide an illustrative 97-position path. The section exposes Asn68, Asn184 and Arg187. Ser256 is outside the resolved chain. No docking site is assigned to it. |
 
-## Reading the cutaway
+The [wwPDB archive and chemical components](https://www.rcsb.org/pages/usage-policy) are CC0. CCD entries include BGC, ATP, GDP, GTP and G6P. The [standard AlphaFold DB](https://alphafold.ebi.ac.uk/faq) v6 predictions for [GLUT2](https://alphafold.ebi.ac.uk/entry/P11168), [vasopressin precursor](https://alphafold.ebi.ac.uk/entry/P01185) and [liver glycogen synthase](https://alphafold.ebi.ac.uk/entry/P54840) are from Google DeepMind and EMBL-EBI under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The precursor excludes its signal peptide. The GLUT2 display filters low confidence atoms. The models were reoriented, surfaced, simplified and coloured. See [Jumper et al.](https://doi.org/10.1038/s41586-021-03819-2) and [Varadi et al.](https://doi.org/10.1093/nar/gkad1011).
 
-At the kidney the duct lumen faces the upper membrane. A short primary cilium, sparse surface projections, folded lateral boundaries and basal organelles reflect the organization of a collecting-duct principal cell. See the [collecting duct review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3516049/). The nucleus is recessed into the wall. The two membrane faces and intracellular compartment are magnified to keep the molecular route legible. The colors distinguish the displayed structures and have no quantitative meaning.
+### Remaining gaps
+
+The narration covers additional intermediates. Authored molecular states are still needed for convertase cleavage, IRS recruitment, phosphoinositide conversion, TBC1D4 and Rab, glycogen branching, vesicle fusion, and catalytic activation of PKA. The pore animation is a geometric illustration. Quantitative energetics, molecular dynamics and an expert-reviewed account of every intermediate remain open.
 
 ## Development
 
-In the complete content workspace, run `python3 -B tools/endocrine_geometry.py /path/to/retained/pdb` from the project root. Provide the six PDB entries above with uppercase identifiers and lowercase `.pdb` extensions. The other inputs are the existing CCD BGC file and the project's authored pancreas lobule, beta-cell and kidney cortex meshes. The [baker](../tools/endocrine_geometry.py) writes a Unity Resources binary. Generated meshes, narration and third-party data stay out of this code mirror.
+From the full content workspace run `python3 -B tools/endocrine_geometry.py /path/to/retained/coordinates`. The directory contains the entries above in uppercase PDB filenames with .pdb suffix, except 3J7R.cif.gz, plus ATP, GDP, GTP and G6P SDFs. The project provides BGC, the three prediction inputs with their metadata, and the five GLBs. The generator needs NumPy, SciPy, scikit-image and fast-simplification. Rebuild voice and clock together using tools/hormone_lessons.py with a private audio work directory. Generated resources and third-party data stay out of the code mirror.
 
-The [renderer](../unity/Assets/Anatomy/Scripts/AnatomyCubeEndocrine.cs) loads each mesh once, uses opaque depth testing and reuses material property blocks. The volume has no backing. Its empty space shows the current environment. [Play Mode checks](../tools/atlas_review/HormonePlayCheck.cs) verify narrated cues, spatial anchors, button layouts, vessel identities and geometry estimates. Only headset profiling can establish frame time, stereo comfort, hand tracking and physical passthrough.
+Run `python3 -B tools/check_endocrine_detail.py` to check geometry indices, two distinct lobules, the pore path, phrase boundaries and all 80 revised Ogg clips. The [renderer](../unity/Assets/Anatomy/Scripts/AnatomyCubeEndocrine.cs) loads each mesh once, uses opaque depth testing and reuses material property blocks. [Play Mode checks](../tools/atlas_review/HormonePlayCheck.cs) verify cues, spatial anchors, button layouts, vessel identities and geometry estimates. Only a physical Quest can verify frame time, stereo comfort, hand tracking and passthrough.
 
 ## Independent skeleton check
 

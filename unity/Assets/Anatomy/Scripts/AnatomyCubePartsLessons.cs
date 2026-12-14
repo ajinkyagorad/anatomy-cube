@@ -138,16 +138,22 @@ namespace Anatomy
             if((!insulin && source.Id!="hormone-vasopressin") || source.Beats.Length!=5) return source;
             var run=(AnatomyCubeStory.Scenario)source.MemberwiseCloneScenario();
             var parts=new List<AnatomyCubeStory.Beat>(source.Beats);
-            float start=insulin ? Mathf.Lerp(source.Beats[2].Start,source.Beats[3].Start,.61f)
-                : Mathf.Lerp(source.Beats[1].Start,source.Beats[2].Start,.81f);
-            float end=insulin ? Mathf.Lerp(source.Beats[3].Start,source.Beats[4].Start,.46f)
-                : Mathf.Lerp(source.Beats[2].Start,source.Beats[3].Start,.62f);
-            float dwell=(end-start)/(insulin?12:10);
+            // The liver chapter now contains a full sinusoid and hepatocyte
+            // sequence. Wait for hepatic outflow before starting systemic transit.
+            float Mark(int step,int line)=>EndocrineClock.Mark(source,step,line);
             void Pulse(int j, string label, AnatomyCubeStory.Flow dir, params string[] names)
             {
+                float start,end; int first,count;
+                if(insulin && j<2){start=Mark(2,1);end=Mark(2,2);first=0;count=2;}
+                else if(insulin && j<4){start=Mark(3,0);end=Mark(3,1);first=2;count=2;}
+                else if(insulin){start=Mark(3,1);end=Mark(3,2);first=4;count=8;}
+                else if(j<3){start=Mark(1,4);end=Mark(2,0);first=0;count=3;}
+                else if(j<8){start=Mark(2,0);end=Mark(2,1);first=3;count=5;}
+                else {start=Mark(2,1);end=Mark(2,1)+.46f*(Mark(2,2)-Mark(2,1));first=8;count=2;}
+                float dwell=(end-start)/count;
                 var c=j<5?new Color(.17f,.72f,.98f):new Color(1f,.42f,.23f);
-                parts.Add(new AnatomyCubeStory.Beat { Match=names, Start=start+dwell*j,
-                    End=start+dwell*(j+1.12f), Tail=.22f, Color=c,Color2=c, Circulation=true,
+                parts.Add(new AnatomyCubeStory.Beat { Match=names, Start=start+dwell*(j-first),
+                    End=Mathf.Min(end,start+dwell*(j-first+1.08f)), Tail=.22f, Color=c,Color2=c, Circulation=true,
                     Callout=label, Effect=AnatomyCubeStory.Effect.Flow, Direction=dir,
                     Width=.32f, Speed=1f/Mathf.Max(.12f,dwell) });
             }

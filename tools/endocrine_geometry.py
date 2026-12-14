@@ -1,4 +1,4 @@
-"""Bake once from retained journey meshes and wwPDB 2KQP, 7KH0, 4NEF, 7WSM, 1RGS and 3GD8.
+"""Bake endocrine teaching geometry from authored tissue and retained structural data.
 Run from project root with the PDB directory as argument. No network or atlas IDs.
 All scenes use right handed PDB coordinates until reflection for Unity. Anatomical
 reconstructions are teaching models. Distances reset at each magnification.
@@ -46,8 +46,8 @@ def bead(group,p,r,c):
     x=np.outer(np.sin(a),np.cos(b))
     grid(group,p+r*np.stack((x,np.outer(np.sin(a),np.sin(b)),np.cos(a)[:,None]+0*x),-1),c)
 
-def tissue(key,group,center,scale,palette):
-    raw=Path(f'data/journey/{key}/{key}.glb').read_bytes()
+def tissue(key,group,center,scale,palette,suffix=""):
+    raw=Path(f'data/journey/{key}/{key}{suffix}.glb').read_bytes()
     size=struct.unpack_from('<I',raw,12)[0]
     doc=json.loads(raw[20:20+size])
     def read(i):
@@ -94,6 +94,24 @@ def epithelial(p,q,z):
     angle=.278*p+.011*np.sin(23*z+6*q)+.006*np.sin(21*q+13*p)
     r=1.38-.292*q+.009*np.sin(31*p+7*z)+.011*np.sin(25*z+3*q)
     return np.stack((r*np.sin(angle),1.38-r*np.cos(angle),z+0*p+0*q),-1)
+# Close the rear wall and add perinuclear cisternae and transport vesicles.
+# Leave the near section open for inspection from the duct lumen to blood.
+p,q=np.meshgrid(np.linspace(-1,1,39),np.linspace(-1,1,35))
+grid('cell',epithelial(p,q,.31),'974e47',False)
+for j in range(5):
+    u,v=np.meshgrid(np.linspace(0,1,26),np.linspace(0,1,6))
+    a=.38+j*.079+u*2.31
+    r=.18+.015*j+.009*np.sin(8*a+3*v)
+    z=.008+v*.146
+    x=r*np.cos(a);y=-.035-r*.89*np.sin(a)
+    grid('cell',np.stack([x,y,z],-1),'63958d' if j%2 else '4e7777',False)
+    for k in range(1,25,4):
+        bead('cell',[x[0,k],y[0,k],-.006],.008,'855475')
+for i in range(8):
+    a,b=np.meshgrid(np.linspace(0,2*np.pi,12,endpoint=False),np.linspace(.02,3.12,9))
+    r=.021+.006*np.sin(3*a+2*b)
+    grid('cell',np.stack([-.17+.05*i+r*np.cos(a)*np.sin(b),
+         .175+.04*np.sin(2*i)+r*np.sin(a)*np.sin(b),.10+r*np.cos(b)],-1),'da9060')
 for side in [-1,1]:
     p,z=np.meshgrid(np.linspace(-1,1,55),np.linspace(-.20,.31,22))
     grid('cell',epithelial(p,side,z),'d89168' if side>0 else 'be7264',False)
@@ -238,7 +256,11 @@ for v in [[-.756,.586,0],[.756,.586,0]]:
     bead('water',v,.42,'edffff')
     tube('water',[[0,0,0],v],.16,'86b0d1')
 bead('water',[0,0,0],.60,'d53328')
-with open('unity/Assets/Anatomy/Resources/EndocrineDetail.bytes','wb') as out:
+import endocrine_surfaces, endocrine_tissue
+path=endocrine_surfaces.emit(add,src,atoms,unit,bead,tube)
+endocrine_surfaces.extra(add,src,unit)
+endocrine_tissue.emit(add,grid,tube,bead,tissue,src)
+with open('unity/Assets/Anatomy/Resources/EndocrineDetail.bytes' ,'wb') as out:
     out.write(struct.pack('<i',len(groups)))
     for key,parts in groups.items():
         vertices=[];indices=[];count=0
@@ -248,6 +270,7 @@ with open('unity/Assets/Anatomy/Resources/EndocrineDetail.bytes','wb') as out:
             count+=len(pts)
         pts=np.concatenate(vertices)
         # Flip Z of PDB structures only. Tissue reconstruction already faces -Z.
+        if key=='hepatocyte':pts[:,[0,2]]*=-1
         if key in ['insulin','connecting','cleave','aqp','avp','glut','v2','glucose','water','exit','pka','camp']:pts[:,2]*=-1
         tri=np.concatenate(indices)
         assert count<65535
@@ -256,3 +279,6 @@ with open('unity/Assets/Anatomy/Resources/EndocrineDetail.bytes','wb') as out:
         out.write(pts.astype('<f4').tobytes())
         for p,_,color in parts:out.write(color*len(p))
         out.write(tri.astype('<u2').tobytes())
+
+    out.write(struct.pack('<i',len(path)))
+    out.write(path.astype('<f4').tobytes())

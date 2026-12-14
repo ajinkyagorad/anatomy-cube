@@ -37,7 +37,7 @@ namespace Anatomy
     {
         /// <summary>This app's version code, for a module's minAppCode (the same number as ServerBuild.CubeCode, which the
         /// build refuses to differ).</summary>
-        public const int CubeAppCode = 20085;
+        public const int CubeAppCode = 20086;
         public static bool EmbeddedFilmsBuild
         {
             get

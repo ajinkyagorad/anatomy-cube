@@ -938,8 +938,9 @@ namespace Anatomy
             int k=StepAt(time);
             if(Current==null || StepCount!=5 || k<0)return k;
             float f=Mathf.InverseLerp(StepStart(k),StepStart(k+1),time);
-            if(Current.Id=="hormone-insulin" && k==2 && f<.61f)return 1;
-            if(Current.Id=="hormone-vasopressin" && k==4 && f<.58f)return 3;
+            float line=EndocrineClock.Read(Current.Id,k,f,out _);
+            if(Current.Id=="hormone-insulin" && k==2 && line<17f)return 1;
+            if(Current.Id=="hormone-vasopressin" && k==4 && line<30f)return 3;
             return k;
         }
 
@@ -1132,6 +1133,11 @@ namespace Anatomy
             Refresh();
             int k = StepAt(t);
             Caption = k >= 0 ? StepBeat(k).Caption : "";
+            if(k>=0 && (s.Id=="hormone-insulin" || s.Id=="hormone-vasopressin"))
+            {
+                EndocrineClock.Read(s.Id,k,Mathf.InverseLerp(StepStart(k),StepStart(k+1),m_Clock),out string phrase);
+                if(phrase!=null)Caption=phrase;
+            }
             Shader.SetGlobalFloat("_StoryClock", t);
             return true;
         }

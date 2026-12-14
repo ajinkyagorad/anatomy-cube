@@ -128,6 +128,14 @@ def generate(lessons, category, prefix, sites, note):
         write_json(script_file,script)
         subprocess.run([Path.home()/'venvs/tts/bin/python', ROOT/'tools/kokoro_clips.py',script_file,cache],
                        env=dict(os.environ, HF_HUB_OFFLINE='1'),check=True)
+    if category=='hormones':
+        from endocrine_chapters import assemble
+        details=assemble(lessons,cache,args.work,ROOT)
+        if details:
+            resource=ROOT/'unity/Assets/Anatomy/Resources/EndocrineClock.json'
+            old=json.loads(resource.read_text())['chapters'] if resource.exists() else []
+            ids={r['lesson'] for r in details}
+            write_json(resource,dict(chapters=[r for r in old if r['lesson'] not in ids]+details))
     index=out/'phenomena/index.json'
     manifest=json.loads(index.read_text()) if index.exists() else {'schema':'anatomy-sequence/1','files':[]}
     tasks=[]

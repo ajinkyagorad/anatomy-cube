@@ -37,7 +37,7 @@ namespace Anatomy
                 case "hormone-insulin":
                 case "hormone-vasopressin":
                     if (endocrine==null) endocrine=new EndocrineDetail();
-                    int budget=endocrine.Prepare(id=="hormone-insulin",k+f);
+                    int budget=endocrine.Prepare(id=="hormone-insulin",EndocrineClock.Read(id,k,f,out _));
                     if (budget==0) return 0;
                     tissueTarget=ids[0]; molecularScene=true; tissueCaption=endocrine.Caption;
                     return budget;

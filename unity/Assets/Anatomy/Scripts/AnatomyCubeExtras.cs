@@ -123,7 +123,7 @@ namespace Anatomy
                 case 3: return
                     "<b>Voice</b>: Kokoro-82M (hexgrad), Apache-2.0, voice bm_george, rendered offline.\n" +
                     // CELLULAR begin (0.3.0): the sources of the Krebs-cycle zoom
-                    "<b>In-body details</b> • wwPDB / RCSB PDB (CC0). Human insulin 3I40, aquaporin-2 4NEF, GLUT4 7WSM and serotonin transporter 5I6X are simplified backbone traces. Glucan fragment from 1P2B. BGC, SRO and HSM use Chemical Component Dictionary conformers. Motion, tissue sections and relative scale are illustrative.\n" +
+                    "<b>Endocrine scenes</b> • wwPDB coordinates and CCD (CC0), adapted as molecular surfaces. Predicted GLUT2, vasopressin precursor and liver glycogen synthase from AlphaFold DB v6, Google DeepMind and EMBL-EBI, CC BY 4.0. AF-P11168-F1, AF-P01185-F1, AF-P54840-F1. See DATA-LICENSES.md for links and modifications.\n" +
                     "<b>Cellular (Krebs cycle zoom)</b>: protein structures from the RCSB Protein Data Bank (wwPDB), CC0 1.0 - 8ZVU, 7ACN (pig), 6L59, 7WGR, 6WCV, 8GS8, 5UPP, 2DFD, 5XTD, 5XTE, 5Z62, 8H9S (human unless noted) with their primary citations on each protein's card; " +
                     "small molecules from the wwPDB Chemical Component Dictionary, CC0 1.0; step chemistry from Reactome R-HSA-71403 (data CC0; diagrams CC BY 4.0) and WikiPathways WP78 (CC0); " +
                     "body, thigh muscles and vastus lateralis from Z-Anatomy / BodyParts3D (as above). " +
