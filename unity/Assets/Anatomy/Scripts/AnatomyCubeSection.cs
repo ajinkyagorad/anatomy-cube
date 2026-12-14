@@ -100,7 +100,7 @@ namespace Anatomy
         /// explained are glass too, so what is inside them - the lens and retina in the eye - shows).</summary>
         public int StorySeeLevel = 3;   // round 16c (owner: "by default, have it hollow"): HOLLOW is the default
         public static readonly string[] SeeLevelNames = { "OFF", "LIGHT", "DENSE", "HOLLOW" };
-        int m_LessonSeeLevel = 2;
+        int m_LessonSeeLevel = 0;
         int CurrentSeeLevel => FullDetailLesson ? m_LessonSeeLevel : StorySeeLevel;
         public bool StoryHollow => CurrentSeeLevel == 3;
         public bool StorySeeThrough => CurrentSeeLevel > 0;
@@ -160,7 +160,7 @@ namespace Anatomy
         // the ID table and the vertex buffer on the same tier throughout.
         // A circulating bolus lights successive vessel groups. Do not duplicate
         // the complete venous and arterial tree as resting glass at every cue.
-        bool CirculationLesson => m_StorySource?.Id=="hormone-vasopressin";
+        bool CirculationLesson => !UsingPartsLesson && (m_StorySource?.Id=="hormone-vasopressin" || m_StorySource?.Id=="hormone-insulin");
         bool FullDetailLesson => m_StorySource?.Category == "hormones" || m_StorySource?.Category == "treatments";
         SystemData Geo(int s) => UsingPartsLesson ? m_PartsLessonBank : !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Mid[s].ChunkIds != null ? m_Mid[s] : m_Systems[s];
         public bool StoryMidTier => !FullDetailLesson && m_Mid.Count == m_Systems.Count && m_Systems.Count > 0 && m_Mid[0].ChunkIds != null;
@@ -621,7 +621,7 @@ namespace Anatomy
             foreach (var m in new[] { sd.Mat, sd.Fast })
             {
                 m.SetColor("_Tint", glass ? new Color(0.75f, 0.85f, 0.95f, 0.12f) : new Color(0.93f, 0.74f, 0.64f, 1f));
-                m.SetFloat("_Rim", glass ? 1f : 0f); m.SetFloat("_Gloss", 14f); m.SetFloat("_Spec", glass ? 0.1f : 0.12f);
+                m.SetFloat("_Rim", glass && !(m_StoryActive && FullDetailLesson) ? 1f : 0f); m.SetFloat("_Gloss", 14f); m.SetFloat("_Spec", glass ? 0.1f : 0.12f);
                 SetBlend(m, glass);
                 m.SetFloat("_Cull", (float)CullMode.Back);
             }
@@ -1323,7 +1323,7 @@ namespace Anatomy
             // Round 5 ("it looks like a chicken leg ... good to have the skin on top visible"; "if you are
             // showing zoom, you have to show the body"): the skin as faint glass for the sequence, unless
             // the user chose a skin; it goes back off when the sequence ends.
-            if (Skin == 0 && m_Shells.Count == 2) { SetSkinQuiet(1); m_StorySkinAuto = true; }
+            if (!FullDetailLesson && Skin == 0 && m_Shells.Count == 2) { SetSkinQuiet(1); m_StorySkinAuto = true; }
             m_ViewerSpin = Quaternion.identity;   // round 8: every sequence starts square to the body, however the viewer was turned
             BeginZoom();
             m_SavedLens = (LensShape, Style, RequestedSize, m_Cube.position);
@@ -1347,6 +1347,7 @@ namespace Anatomy
         {
             if (!m_StoryActive) return;
             m_StoryActive = false;
+            Shader.SetGlobalVector("_LessonKnee", Vector4.zero);
             m_StoryThin = 0; m_StorySlowFor = m_StoryFastFor = 0f;
             EndVitals();
             EndZoom();
@@ -1385,8 +1386,8 @@ namespace Anatomy
                 SetBlend(m, glass);
                 // Round 16 (owner: "in passthrough the body is so faint that I can't see the body or where it's focusing"): the
                 // sequence's glass skeleton is dense enough to read against a bright room (it was 0.14, then dimmed again).
-                m.SetColor("_Tint", glass ? new Color(0.93f, 0.87f, 0.74f, m_StoryActive ? 0.36f : 0.2f) : Tints[0]);
-                m.SetFloat("_Rim", glass ? 1f : 0f);
+                m.SetColor("_Tint", m_StoryActive && FullDetailLesson ? new Color(.62f,.60f,.57f,.24f) : glass ? new Color(0.93f, 0.87f, 0.74f, m_StoryActive ? 0.36f : 0.2f) : Tints[0]);
+                m.SetFloat("_Rim", glass && !(m_StoryActive && FullDetailLesson) ? 1f : 0f);
                 if (!glass) m.renderQueue = (int)RenderQueue.Geometry;
             }
         }
@@ -1482,7 +1483,11 @@ namespace Anatomy
 
         void DrawStory()
         {
-            Shader.SetGlobalVector(LessonMotionId, m_Story.LessonMotion(m_Story.Clock));
+            var motion = m_Story.LessonMotion(m_Story.Clock);
+            Shader.SetGlobalVector(LessonMotionId, motion);
+            Vector4 joint = ImplantLandmarks.TibiaPlateau;
+            joint.w = (m_Story.Current.Id == "care-knee" || m_Story.Current.Id=="knee-reflex") && !UsingPartsLesson ? .16f*motion.x : 0;
+            Shader.SetGlobalVector("_LessonKnee", joint);
             // Build the filtered meshes progressively (a few per frame) so starting a sequence never stalls.
             int per = m_Governor.UnderPressure ? 8 : 32;
             for (int b = 0; b < per && m_StoryBuilt < m_StoryChunks.Count; b++, m_StoryBuilt++)
@@ -1558,7 +1563,7 @@ namespace Anatomy
             // Round 16: when box 2 holds the whole local system it is what you read, so it gets 85 % (the body keeps its lit parts,
             // which always draw, and sheds the resting copies first); box 3 is small (an eye) and takes the rest.
             int boxTris = 0; float boxCap = capAll * (StoryZoomed && m_ZoomLocal ? 0.85f : 0.6f);
-            if (CirculationLesson) boxCap=Mathf.Min(boxCap, Mathf.Max(0,capAll-m_StoryLiveWant));
+            if (FullDetailLesson) boxCap=Mathf.Min(boxCap, Mathf.Max(0,capAll-m_StoryLiveWant));
             if (StoryZoomed) boxTris = DrawZoomBox(boxCap * (StoryZoomMode == 3 ? (m_ZoomLocal ? 0.82f : 0.7f) : 1f));
             if (m_StoryThin < 1) boxTris += DrawSubCube(Mathf.Max(0f, boxCap - boxTris)); else { SubCubeShown = false; HideBox3(); }
             cap = Mathf.Max(0f, capAll - boxTris);
@@ -1606,9 +1611,9 @@ namespace Anatomy
                 }
             }
             int tissueDraws = detail > 0 ? DrawTissueDetail(body2world) : 0;
-            total += detail * tissueDraws;
+            if (tissueDraws>0) total += detail; // Prepare returns the sum for all detail layers.
             m_StoryTris = total; m_SubmittedTris = total;
-            m_Draws = (StoryGroupsReady ? StoryDraws : m_StoryMeshes.Count) + 2*tissueDraws;
+            m_Draws = (StoryGroupsReady ? StoryDraws : m_StoryMeshes.Count) + tissueDraws;
             DrawBeams();
         }
 
@@ -1998,7 +2003,7 @@ namespace Anatomy
             // Skin: asked for, allowed by the governor, and affordable.
             m_SkinShed = false;
             if (PartsActive) ctx += DrawSystem(m_PartsShell, body2world, clipBody, true);
-            if (Skin > 0 && !MotionActive && (!PartsActive || m_PartsOutline?.Mat != null))
+            if (Skin > 0 && !MotionActive && !(story && (m_StorySource?.Id=="care-knee" || m_StorySource?.Id=="knee-reflex")) && (!PartsActive || m_PartsOutline?.Mat != null))
             {
                 var skinSd = (UsingPartsLesson || PartsActive) ? m_PartsOutline : story && m_StorySkinAuto && m_StorySkin != null ? m_StorySkin : m_Shells[1];
                 int skinCost = TotalTris(skinSd);

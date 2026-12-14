@@ -87,6 +87,7 @@ Shader "Anatomy/CubeSection"
             // REMOTE: the CPU folds _ZoomMatrix into the draw; effects use the source position.
             float _StoryZoom;
             float4x4 _ZoomToSource, _ZoomMatrix;
+            float _SpecimenOpening;
             float4x4 _SubWorldToBox;   // BOX 2 / BOX 3: source world -> the region box's unit cube (oriented with the body), set per draw
             float _XrayThrough; float4 _StoryFocusWS;
             // Round 11 (owner: "objects too faint in the real room but fine in the night sky"): in passthrough a see-through
@@ -391,7 +392,7 @@ Shader "Anatomy/CubeSection"
                 {
                 #if !defined(_FAST)
                     // SUB-CUBE (round 4): a second magnification of a tiny part keeps only its own box.
-                    if (_SubCube > 0.5) { float3 pb = abs(mul(_SubWorldToBox, float4(i.src, 1)).xyz); clip(0.5 - max(pb.x, max(pb.y, pb.z))); }
+                    if (_SubCube > 0.5) { float3 pb = abs(mul(_SubWorldToBox, float4(i.src, 1)).xyz); clip(0.5 - max(pb.x, max(pb.y, pb.z))); clip(length(pb.xy) - _SpecimenOpening); }
                 #endif
                     float4 r0 = Story(i.id, 0), r7 = Story(i.id, 7);
                     // X-RAY THROUGH (round 11, owner: "stops rendering occluders of the active parts"): a resting part in the cone
@@ -520,7 +521,7 @@ Shader "Anatomy/CubeSection"
                             float wave = 1-smoothstep(.018,.12,front);
                             float recruitment = smoothstep(q-.12,q+.12,saturate(u*1.35));
                             if (rate == 4) recruitment = 1-recruitment;
-                            I = .30 + .29*smoothstep(.30,.92,rim) + .28*recruitment + .40*wave;
+                            I = .48 + .16*recruitment + .25*wave;
                             if (rate == 4) I *= 1-.48*smoothstep(.18,.95,u);
                         }
                         else I = max(amp, 0.3); // glow, xray
@@ -538,7 +539,7 @@ Shader "Anatomy/CubeSection"
                     }
                     float3 col = Shade(lerp(rest, C, saturate(I)), nf, vdir, _Gloss, _Spec * 0.6);
                     // Retain the shape of the moving wall and lung surfaces at peak emphasis.
-                    float emission = endocrine ? 0.26 : (r7.z > 0.5 ? 0.38 : 1.0);
+                    float emission = endocrine ? 0.075 : (r7.z > 0.5 ? 0.38 : 1.0);
                     col += emission * (C * (0.34 * saturate(I) + 0.6 * max(I - 1, 0)) + Cs * (0.12 * saturate(I) + rim * rim * 1.1 * env));
                     col += r0.rgb * ctx * (0.18 + 0.5 * rim * rim);   // context parts: a faint rim of their step's colour
                     if (_SideMode > 0.5 && r7.x > 0.5)

@@ -665,7 +665,7 @@ namespace Anatomy
         // The one-cycle lessons have a single mechanical timeline independent of which
         // structure currently owns the spoken highlight. JsonIndex follows the source
         // step through Narrated() and its time remapping. No frame integration on seek.
-        enum Lesson { None, Heart, Breath, Guided }
+        enum Lesson { None, Heart, Breath, Guided, Reflex }
         Lesson m_Lesson;
         readonly float[] m_CueTime = new float[15];
         readonly Dictionary<int, int> m_MotionRole = new Dictionary<int, int>();
@@ -676,6 +676,21 @@ namespace Anatomy
         {
             m_Lesson = Lesson.None;
             m_MotionRole.Clear();
+            if(s.Id=="knee-reflex")
+            {
+                // Both bones must move as one segment. Use the actual retimed leg
+                // cue, even when playback speed or the narration length changes.
+                for (int b=0;b<s.Beats.Length;++b)
+                    if(m_BeatIds[b].Contains(154) && m_BeatIds[b].Contains(155))
+                    {
+                        m_Lesson=Lesson.Reflex;
+                        m_CueTime[0]=s.Beats[b].Start;
+                        m_CueTime[1]=s.Beats[b].End;
+                        foreach(int id in m_BeatIds[b]) if(id==154 || id==155)m_MotionRole[id]=14;
+                        break;
+                    }
+                return;
+            }
             if ((s.Category == "hormones" || s.Category == "treatments") && (s.Beats.Length == 5 || (s.Beats.Length>5 && s.Beats[5].Circulation)))
             {
                 m_Lesson = Lesson.Guided;
@@ -739,6 +754,15 @@ namespace Anatomy
         public Vector4 LessonMotion(float t)
         {
             float Ease(int a, int b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(m_CueTime[a], m_CueTime[b], t));
+            if(m_Lesson==Lesson.Reflex)
+            {
+                float u=Mathf.InverseLerp(m_CueTime[0],m_CueTime[1],t);
+                float flex=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,m_CueTime[0]*.1f,t));
+                // Flex slightly before the tap. Extend to neutral, then settle.
+                flex*=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.27f,u));
+                float recoil=Mathf.Sin(Mathf.PI*Mathf.InverseLerp(.27f,1f,u));
+                return new Vector4(flex+.32f*recoil*recoil,0,0,1);
+            }
             if (m_Lesson == Lesson.Guided)
             {
                 if (Current.Id == "care-knee")
@@ -787,7 +811,7 @@ namespace Anatomy
                     }
                     if (pair.Value == 14)
                     {
-                        var pivot=m_BeatCentre[0];
+                        var pivot=ImplantLandmarks.TibiaPlateau;
                         m_Pixels[4*m_Width+id]=new Color(pivot.x,pivot.y,pivot.z,m_Pixels[4*m_Width+id].a);
                     }
                     if (pair.Value == 2)
@@ -907,14 +931,29 @@ namespace Anatomy
         readonly Dictionary<int, (int b, int j)> m_WantedBeats = new Dictionary<int, (int, int)>();
         readonly Dictionary<int, (float level, Color c)> m_ContextColours = new Dictionary<int, (float, Color)>();
 
+        // A spoken step can begin at the source and end at a distant target.
+        // Leave the selected anatomy at the source until the actual handoff.
+        public int SpatialStep(float time)
+        {
+            int k=StepAt(time);
+            if(Current==null || StepCount!=5 || k<0)return k;
+            float f=Mathf.InverseLerp(StepStart(k),StepStart(k+1),time);
+            if(Current.Id=="hormone-insulin" && k==2 && f<.61f)return 1;
+            if(Current.Id=="hormone-vasopressin" && k==4 && f<.58f)return 3;
+            return k;
+        }
+
         void Refresh()
         {
             var s = Current; float t = m_Clock;
             m_Live.Clear(); long key = 17;
+            int spatial=SpatialStep(t);
+            bool beforeTransfer=spatial>=0 && spatial!=StepAt(t);
             for (int b = 0; b < s.Beats.Length; b++)
             {
                 var bt = s.Beats[b];
-                if (t >= bt.Start && t <= bt.End + bt.Tail) { m_Live.Add(b); key = key * 31 + b + 1; }
+                bool visible=beforeTransfer && !bt.Circulation ? b==StepBeatIndex(spatial) : t>=bt.Start && t<=bt.End+bt.Tail;
+                if (visible) { m_Live.Add(b); key = key * 31 + b + 1; }
             }
             if (key == m_LiveKey && !m_Dirty) return;
             m_LiveKey = key; m_Dirty = false; LiveVersion++;
@@ -994,7 +1033,10 @@ namespace Anatomy
             var b = new Bounds(); any = false;
             if (Current == null) return b;
             var run = new List<int>();
-            foreach (int k in m_Live) if (!Current.Beats[k].Circulation && m_Clock <= Current.Beats[k].End) run.Add(k);
+            // Focus the actual transport step while a blood route is active.
+            foreach (int k in m_Live) if (Current.Beats[k].Circulation && m_Clock<=Current.Beats[k].End) run.Add(k);
+            if(run.Count==0)
+                foreach (int k in m_Live) if (!Current.Beats[k].Circulation && m_Clock <= Current.Beats[k].End) run.Add(k);
             if (run.Count == 0) run.AddRange(m_Live);
             if (newestOnly && run.Count > 1) { int last = run[0]; foreach (int k in run) if (Current.Beats[k].Start >= Current.Beats[last].Start) last = k; run.Clear(); run.Add(last); }
             bool l = false, r = false;

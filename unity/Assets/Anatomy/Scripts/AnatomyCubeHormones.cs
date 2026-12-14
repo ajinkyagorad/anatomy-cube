@@ -176,7 +176,7 @@ namespace Anatomy
             ZoomIcons(menu,-.042f,.135f,y);
             y-=.038f;
             T(menu.Add("SEE-THROUGH",-.102f,y,.112f,()=>m_LessonSeeLevel=(m_LessonSeeLevel+1)%SeeLevelNames.Length,
-                null,()=>"SEE "+SeeLevelNames[m_LessonSeeLevel],.029f,AnatomyCubeMenu.Kind.Cycler),"Dense keeps the active anatomy solid. Hollow makes it transparent.");
+                null,()=>m_LessonSeeLevel==0?"SOLID":"SEE "+SeeLevelNames[m_LessonSeeLevel],.029f,AnatomyCubeMenu.Kind.Cycler),"Start solid. Cycle to see through surrounding tissue or hollow the active structure.");
             T(menu.Add("ZOOM",.061f,y,.194f,CycleZoomMode,null,()=>ZoomModeNames[StoryZoomMode],.029f,AnatomyCubeMenu.Kind.Choice),"Cycle automatic framing, body and detail boxes.");
             return StyleBubbles(menu,y-.037f)-.017f;
         }

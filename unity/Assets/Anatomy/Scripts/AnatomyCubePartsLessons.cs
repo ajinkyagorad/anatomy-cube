@@ -128,12 +128,21 @@ namespace Anatomy
         // systemic flow. No line through empty space connects gland and kidney.
         static AnatomyCubeStory.Scenario BloodRoute(AnatomyCubeStory.Scenario source)
         {
-            if(source.Id!="hormone-vasopressin" || source.Beats.Length!=5) return source;
+            if (source.Id=="care-knee")
+            {
+                var joint=(AnatomyCubeStory.Scenario)source.MemberwiseCloneScenario();
+                joint.Context=new[]{"Femur.r","Tibia.r","Fibula.r","Patella.r"};
+                return joint;
+            }
+            bool insulin=source.Id=="hormone-insulin";
+            if((!insulin && source.Id!="hormone-vasopressin") || source.Beats.Length!=5) return source;
             var run=(AnatomyCubeStory.Scenario)source.MemberwiseCloneScenario();
             var parts=new List<AnatomyCubeStory.Beat>(source.Beats);
-            float start=Mathf.Lerp(source.Beats[1].Start,source.Beats[2].Start,.24f);
-            float end=Mathf.Lerp(source.Beats[2].Start,source.Beats[3].Start,.28f);
-            float dwell=(end-start)/10;
+            float start=insulin ? Mathf.Lerp(source.Beats[2].Start,source.Beats[3].Start,.61f)
+                : Mathf.Lerp(source.Beats[1].Start,source.Beats[2].Start,.81f);
+            float end=insulin ? Mathf.Lerp(source.Beats[3].Start,source.Beats[4].Start,.46f)
+                : Mathf.Lerp(source.Beats[2].Start,source.Beats[3].Start,.62f);
+            float dwell=(end-start)/(insulin?12:10);
             void Pulse(int j, string label, AnatomyCubeStory.Flow dir, params string[] names)
             {
                 var c=j<5?new Color(.17f,.72f,.98f):new Color(1f,.42f,.23f);
@@ -144,16 +153,31 @@ namespace Anatomy
             }
             var down=AnatomyCubeStory.Flow.Down;
             var up=AnatomyCubeStory.Flow.Up;
-            Pulse(0,"Pituitary venous drainage",down,"Cavernous sinus","Inferior petrosal sinus");
-            Pulse(1,"Jugular veins",down,"Internal jugular vein");
-            Pulse(2,"Venous return",down,"Right brachiocephalic vein","Left brachiocephalic vein","Superior vena cava");
+            if (insulin)
+            {
+                Pulse(0,"Pancreatic drainage",AnatomyCubeStory.Flow.Chain,"Splenic vein");
+                Pulse(1,"Portal inflow",up,"Hepatic portal vein");
+                Pulse(2,"Hepatic outflow",up,"Hepatic veins","Inferior vena cava (abdominal part)","Inferior vena cava (thoracic part)");
+            }
+            else
+            {
+                Pulse(0,"Pituitary venous drainage",down,"Cavernous sinus","Inferior petrosal sinus");
+                Pulse(1,"Jugular veins",down,"Internal jugular vein");
+                Pulse(2,"Venous return",down,"Right brachiocephalic vein","Left brachiocephalic vein","Superior vena cava");
+            }
             Pulse(3,"Right heart",down,"Right atrium","Right ventricle");
             Pulse(4,"To the lungs",up,"Pulmonary trunk","Left pulmonary artery","Right pulmonary artery");
             Pulse(5,"From the lungs",down,"Right superior pulmonary vein","Left superior pulmonary vein","Right inferior pulmonary vein","Left inferior pulmonary vein");
             Pulse(6,"Left heart",down,"Left atrium","Left ventricle");
             Pulse(7,"Systemic circulation",up,"Ascending aorta","Aortic arch");
             Pulse(8,"Descending aorta",down,"Thoracic aorta","Abdominal aorta");
-            Pulse(9,"Renal branch",AnatomyCubeStory.Flow.Chain,"Right renal artery","Left renal artery");
+            if (insulin)
+            {
+                Pulse(9,"Iliac supply",down,"Common iliac artery.r","External iliac artery.r");
+                Pulse(10,"Thigh supply",down,"Femoral artery.r");
+                Pulse(11,"Muscle supply",down,"Deep femoral artery.r");
+            }
+            else Pulse(9,"Renal branch",AnatomyCubeStory.Flow.Chain,"Right renal artery","Left renal artery");
             run.Beats=parts.ToArray();
             return run;
         }

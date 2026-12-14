@@ -201,7 +201,8 @@ namespace Anatomy
 
         void OnDestroy()
         {
-            if (m_TreatmentView != null) { Destroy(m_TreatmentView.Mesh); Destroy(m_TreatmentView.Backing); }
+            endocrine?.Dispose();
+            if (m_TreatmentView != null) { Destroy(m_TreatmentView.Mesh); }
             if (m_PartsShell != null) ReleaseParts();
         }
     }

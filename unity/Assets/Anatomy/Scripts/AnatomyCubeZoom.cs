@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -107,13 +108,14 @@ namespace Anatomy
             }
             else
             {
-            local = StoryIsLocal(out fb);
+            local = StoryIsLocal(out fb) && !FullDetailLesson;
             m_ZoomLocal = local;
             want = local;
             }
             if (!local)
             {
                 fb = m_Story.FocusBounds(out bool any);
+                if (m_Story.Current.Id=="care-knee") { fb=new Bounds(ImplantLandmarks.TibiaPlateau,Vector3.one*.175f); any=true; }
                 if (!any) return;   // between steps: keep framing the last one
                 float ext = Mathf.Max(fb.size.x, Mathf.Max(fb.size.y, fb.size.z)) * BodyScale;
                 want = FullDetailLesson || ext < ZoomBelow;   // round 16: a long step (a spinal tract, the leg arteries) magnified ~1x was a near-empty box: it stays in the body
@@ -134,6 +136,29 @@ namespace Anatomy
             float k = snap ? 1f : 1f - Mathf.Exp(-dt * 4f);
             m_ZoomCentreBody = Vector3.Lerp(m_ZoomCentreBody, fb.center, k);
             m_ZoomSize = Vector3.Lerp(m_ZoomSize, size, k);
+            if(CirculationLesson)
+            {
+                // Include every visible branch of the pulse, including the tail of
+                // the preceding step. A moving centre must never crop the vessel.
+                var coverage=new Bounds();
+                bool routed=false;
+                foreach(int beat in m_Story.Live)
+                {
+                    if(!m_Story.Current.Beats[beat].Circulation)continue;
+                    foreach(int part in m_Story.BeatIds(beat))
+                    {
+                        var bounds=m_Story.BoundsOf(part);
+                        if(!routed)coverage=bounds; else coverage.Encapsulate(bounds);
+                        routed=true;
+                    }
+                }
+                if(routed)
+                {
+                    Vector3 delta=coverage.center-m_ZoomCentreBody;
+                    Vector3 margin=new Vector3(Mathf.Abs(delta.x),Mathf.Abs(delta.y),Mathf.Abs(delta.z));
+                    m_ZoomSize=Vector3.Max(m_ZoomSize,(coverage.size+margin*2)*BodyScale);
+                }
+            }
             m_ZoomExtent = Mathf.Max(m_ZoomSize.x, Mathf.Max(m_ZoomSize.y, m_ZoomSize.z));
         }
         bool m_ZoomWideNoted;
@@ -269,7 +294,40 @@ namespace Anatomy
             m_ZoomProps.SetMatrix("_SubWorldToBox", Matrix4x4.TRS(m_ZoomCentre, BodyT.rotation, m_ZoomSize * ZoomPad).inverse);
             m_Box2Drawn = true; m_Box2M = m_ZoomMatrix;   // the light beams are drawn here too, clipped to the box (round 16)
             m_Box2Clip = Matrix4x4.TRS(m_ZoomCentre, BodyT.rotation, m_ZoomSize * ZoomPad).inverse * m_ZoomMatrix.inverse;
-            if (tissueTarget!=0 && FullDetailLesson) return 0;
+            // Keep the source around the expanding section while changing scale.
+            float opening = molecularScene ? endocrine.Opening : tissueTarget!=0 && FullDetailLesson ? 1f : 0f;
+            m_ZoomProps.SetFloat("_SpecimenOpening", opening*.72f);
+            if (opening>=.999f) return 0;
+            if (CirculationLesson && StoryGroupsReady)
+            {
+                // In a blood route a single spatial chunk may contain many unrelated
+                // vessels. Reuse the complete isolated structures from the body pass.
+                bool transit=false;
+                foreach(int beat in m_Story.Live) if(m_Story.Current.Beats[beat].Circulation) transit=true;
+                bool Include(int k)
+                {
+                    if(!m_GroupLive[k] || m_StoryGroups[k].Mesh==null)return false;
+                    if(!transit)return true;
+                    foreach(int beat in m_Story.Live)
+                        if(m_Story.Current.Beats[beat].Circulation && m_Story.BeatIds(beat).Contains(m_StoryGroups[k].Vessel))return true;
+                    return false;
+                }
+                int cost=0;
+                foreach(int k in m_GroupOrder) if(Include(k))cost+=m_StoryGroups[k].Tris;
+                if(StorySeeThrough)cost+=cost/4;
+                m_BoxNeed+=cost;
+                if(cost>limit){m_BoxSkipped+=cost;return 0;}
+                foreach(int k in m_GroupOrder) if(Include(k))
+                {
+                    var g=m_StoryGroups[k];
+                    var world=m_ZoomMatrix*BodyT.localToWorldMatrix*g.Local;
+                    var system=m_Systems[g.System];
+                    Graphics.RenderMesh(new RenderParams(system.Sub){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,layer=gameObject.layer,matProps=m_ZoomProps},g.Mesh,0,world);
+                    if(StorySeeThrough && system.SubGhost!=null)
+                        Graphics.RenderMesh(new RenderParams(system.SubGhost){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,layer=gameObject.layer,matProps=m_ZoomProps},g.Mesh,0,world);
+                }
+                return cost;
+            }
             if (PrepareBoxFull(m_Box2Full, m_ZoomCentreBody, ZoomHalfBody) && m_Box2Full.Tris * (StorySeeThrough ? 1.25f : 1f) <= limit)
             { m_BoxNeed += m_Box2Full.Tris; return DrawBoxFull(m_Box2Full, m_ZoomMatrix, m_ZoomProps); }
             return DrawRegion(m_ZoomCentreBody, ZoomHalfBody, m_ZoomMatrix, m_ZoomProps, limit);
@@ -309,6 +367,8 @@ namespace Anatomy
             if (!same)
             {
                 bf.Clear(); bf.Valid = true; bf.Run = m_StoryIdSet; bf.C = c; bf.H = h;
+                // Both centre and extent can drift by tol before this cache is renewed.
+                h += Vector3.one * (.6f * Mathf.Max(h.x, Mathf.Max(h.y,h.z)));
                 for (int s = 0; s < StorySystemCount; s++)
                 {
                     var sd = StoryDetail(s); if (sd.ChunkIds == null) continue;
@@ -353,19 +413,24 @@ namespace Anatomy
         int DrawRegion(Vector3 c, Vector3 h, Matrix4x4 M, MaterialPropertyBlock props, float limit)
         {
             var body = BodyT.localToWorldMatrix; int tris = 0;
-            // Round 16: in the order of DrawStory (lit parts, then nearest the action), so what a full box leaves out is far context.
-            bool ordered = m_StoryOrder.Count == m_StoryMeshes.Count;
-            for (int pass = 0; pass < 2; pass++)
-                for (int kk = 0; kk < m_StoryMeshes.Count; kk++)
+            // Budget whole layers before submitting anything. Never drop an arbitrary
+            // spatial chunk through the middle of the selected structure.
+            int active=0, context=0;
+            for (int pass=0; pass<2; ++pass)
+                for (int k=0; k<m_StoryMeshes.Count; ++k)
                 {
-                    int k = ordered ? m_StoryOrder[kk] : kk;
-                    bool live = k < m_StoryLiveChunk.Length && m_StoryLiveChunk[k];
-                    if (live != (pass == 0)) continue;
                     var (s, i, mesh, t) = m_StoryMeshes[k];
                     ref var ch = ref Geo(s).Chunks[i];
                     if (ch.Min.x > c.x + h.x || ch.Max.x < c.x - h.x || ch.Min.y > c.y + h.y || ch.Max.y < c.y - h.y || ch.Min.z > c.z + h.z || ch.Max.z < c.z - h.z) continue;
-                    m_BoxNeed += t;
-                    if (tris + t + (StorySeeThrough && m_Systems[s].SubGhost != null ? t/4 : 0) > limit) { m_BoxSkipped += t; continue; }
+                    bool live = k < m_StoryLiveChunk.Length && m_StoryLiveChunk[k];
+                    if (pass==0)
+                    {
+                        int cost=t+(StorySeeThrough && m_Systems[s].SubGhost!=null ? t/4 : 0);
+                        if(live) active+=cost; else context+=cost;
+                        m_BoxNeed+=cost;
+                        continue;
+                    }
+                    if (active > limit || (!live && active+context>limit)) { m_BoxSkipped+=t; continue; }
                     var rp = new RenderParams(m_Systems[s].Sub) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer, matProps = props };
                     var m = M * body * ChunkMatrix(in ch);
                     Graphics.RenderMesh(rp, mesh, 0, m);
@@ -391,7 +456,7 @@ namespace Anatomy
             m_ZoomCentre = BodyT.TransformPoint(m_ZoomCentreBody);
             m_ZoomTarget = m_Viewer.position;
             // The viewer box replicates the region box exactly (round 5: "the cube it shows is actually not the cube there").
-            StoryZoomFactor = Mathf.Clamp(RemoteEdge / (Mathf.Max(m_ZoomExtent, 0.01f) * ZoomPad), 1f, 12f);
+            StoryZoomFactor = Mathf.Clamp(RemoteEdge / (Mathf.Max(m_ZoomExtent, 0.01f) * ZoomPad), CirculationLesson ? .12f : 1f, 12f);
             m_ZoomMatrix = Matrix4x4.Translate(m_ZoomTarget) * Matrix4x4.Rotate(m_ViewerSpin) * Matrix4x4.Scale(Vector3.one * StoryZoomFactor) * Matrix4x4.Translate(-m_ZoomCentre);
             // The viewer box (white) and the region in the body (white), joined by a white line.
             m_ViewerWire.sharedMesh = m_Wires[0];
@@ -538,7 +603,7 @@ namespace Anatomy
         int DrawSubCube(float limit)
         {
             SubCubeShown = false;
-            bool off = (FullDetailLesson && tissueTarget!=0) || !m_StoryActive || Remote || StoryZoomMode == 1 || StoryZoomMode == 2;
+            bool off = CirculationLesson || (FullDetailLesson && tissueTarget!=0) || !m_StoryActive || Remote || StoryZoomMode == 1 || StoryZoomMode == 2;
             Bounds lb = default; bool any = false;
             if (!off && m_Lab != null && (VitalsLive || m_Lab.BoxesAlways)) any = m_Lab.LiveBoxes(out _, out lb, out bool show3) && show3;   // fixed while live
             else if (!off) lb = m_Story.FocusBounds(out any, true);

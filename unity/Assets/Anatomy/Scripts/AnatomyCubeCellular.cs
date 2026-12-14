@@ -399,26 +399,6 @@ namespace Anatomy
             return m;
         }
 
-        Material m_CellBackdrop;
-        Mesh m_CellBackdropBox, m_CellBackdropSphere;
-
-        // Only the far faces of the specimen volume tint the room. A foreground hand
-        // or an opaque structure still wins the depth test, and translucent tissue
-        // draws afterwards. The room selection and skybox are shared with Explore.
-        void CellDrawBackdrop(Bounds bounds)
-        {
-            var mesh = CellSphere ? m_CellBackdropSphere : m_CellBackdropBox;
-            if (mesh == null) return;
-            var rp = new RenderParams(m_CellBackdrop)
-            {
-                worldBounds = bounds, layer = gameObject.layer,
-                shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false
-            };
-            Graphics.RenderMesh(rp, mesh, 0, m_CellBoxOnly);
-            CellDrawCalls++; CellBlendedDraws++; CellInstances++;
-            CellTriangles += (int)mesh.GetIndexCount(0) / 3; CellVertices += mesh.vertexCount;
-        }
-
         void BuildCellMaterials()
         {
             if (m_CellOpaque != null) return;
@@ -427,14 +407,6 @@ namespace Anatomy
             var src = Resources.Load<Material>("AnatomyCellularInstanced");
             if (src == null) { var sh = Shader.Find("Anatomy/Cellular"); src = new Material(sh); Debug.LogWarning("[Cellular] AnatomyCellularInstanced.mat missing: instancing variant may be stripped in a build"); }
             m_CellOpaque = CellMaterial("Cellular opaque", src, false, true, false, (int)RenderQueue.Geometry);
-            m_CellBackdrop = CellMaterial("Cellular specimen backing", src, true, false, false, 2501);
-            m_CellBackdrop.SetFloat("_Cull", (float)CullMode.Front);
-            m_CellBackdrop.SetVector("_Flags2", new Vector4(1, 0, 1, 0));
-            m_CellBackdrop.SetColor("_Color", new Color(0.040f, 0.053f, 0.071f, 0.84f));
-            m_CellBackdrop.SetMatrix("_CellM", Matrix4x4.identity);
-            m_CellBackdrop.EnableKeyword("CELL_NOKILL");
-            m_CellBackdropBox = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-            m_CellBackdropSphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             m_CellFadeZ = CellMaterial("Cellular fading", src, true, true, false, (int)RenderQueue.Transparent);
             m_CellFade = CellMaterial("Cellular translucent", src, true, false, false, (int)RenderQueue.Transparent);
             m_CellAdd = CellMaterial("Cellular flash", src, true, false, true, (int)RenderQueue.Transparent + 40);
@@ -975,7 +947,7 @@ namespace Anatomy
             CellCueTick();   // the narration cues spoken now: their steady glow (AnatomyCubeCellularCues.cs)
             CellLodTick(dt); CellProf(4);
             CellDrawAll();
-            CellDrawBackdrop(new Bounds(m_CellBoxPos, Vector3.one * (2 * CellHalf * 1.8f))); CellProf(5);
+            CellProf(5);
             CellDrawPoints();
             CellDrawAtoms(); CellProf(6);
             if (GpuProfRunning)

@@ -127,6 +127,7 @@ public static class HormonePlayCheck
             }else if(step==1){
                 Press(ids[lesson].Name=="PTH"?"PARATHYROID":ids[lesson].Name=="EPO"?"ERYTHROPOIETIN":ids[lesson].Name);
                 if(!cube.StoryActive || cube.Story.Current.Id!=ids[lesson].Id)throw new Exception("wrong lesson");
+                flow=0;
                 bool expected=Parts && ExpectedParts.Contains(ids[lesson].Id);
                 if(cube.UsingPartsLesson!=expected || cube.Story.Missing.Count!=0)
                     throw new Exception("Wrong atlas or incomplete mapping "+ids[lesson].Id);
@@ -141,28 +142,36 @@ public static class HormonePlayCheck
                 if(cube.Story.StepAt(cube.Story.Clock)!=cue)throw new Exception("seek");
                 // Verify both libraries keep rendering after the wrist or main panel closes.
                 if (cue==2)menu.gameObject.SetActive(false);
-                cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
+                cube.SeekStory(Mathf.Lerp(cube.Story.StepStart(cue),cube.Story.StepStart(cue+1),
+                    ids[lesson].Id=="hormone-insulin" ? new[]{.22f,.30f,.16f,.80f,.50f}[cue] :
+                    ids[lesson].Id=="hormone-vasopressin" ? new[]{.67f,.46f,.85f,.20f,.22f}[cue] :
+                    ids[lesson].Id=="care-knee" ? .50f : Mathf.Min(.9f,1.4f/(cube.Story.StepStart(cue+1)-cube.Story.StepStart(cue)))));
                 frames=Time.frameCount+12; step=3;
             }else if(step==3){
-                if(ids[lesson].Id=="hormone-vasopressin" && cue==1 && flow<=20){
+                int samples=ids[lesson].Id=="hormone-vasopressin"?20:
+                    ids[lesson].Id=="hormone-insulin" && !cube.UsingPartsLesson?24:0;
+                if(samples>0 && cue==1 && flow<=samples){
                     var stages=cube.Story.Current.Beats.Where(b=>b.Circulation).ToArray();
                     if(flow>0){
                         Debug.Log($"[Blood] stage {flow} {cube.SubmittedTriangles}+{cube.ContextTriangles} dropped {cube.StoryDropped}");
                         if(cube.StoryDropped!=0 || cube.SubmittedTriangles+cube.ContextTriangles>cube.TriangleBudget || cube.StoryMidTier)
                             throw new Exception("Transit over budget "+flow);
                     }
-                    if(flow<20){
+                    if(flow<samples){
                         var b=stages[flow/2];
                         cube.SeekStory(Mathf.Lerp(b.Start,b.End,(flow++%2==0)?.04f:.5f));
                     }else{
                         flow++;
-                        cube.SeekStory(cube.Story.StepStart(cue)+1.4f);
+                        cube.SeekStory(Mathf.Lerp(cube.Story.StepStart(cue),cube.Story.StepStart(cue+1),
+                    ids[lesson].Id=="hormone-insulin" ? new[]{.22f,.30f,.16f,.80f,.50f}[cue] :
+                    ids[lesson].Id=="hormone-vasopressin" ? new[]{.67f,.46f,.85f,.20f,.22f}[cue] :
+                    ids[lesson].Id=="care-knee" ? .50f : Mathf.Min(.9f,1.4f/(cube.Story.StepStart(cue+1)-cube.Story.StepStart(cue)))));
                     }
                     frames=Time.frameCount+12;return;
                 }
 
                 string id=ids[lesson].Id;
-                if(id=="hormone-vasopressin" && cue==1){
+                if(samples>0 && cue==1){
                     var route=cube.Story.Current.Beats;
                     int count=0;
                     for(int i=0;i<route.Length;i++)
@@ -170,10 +179,10 @@ public static class HormonePlayCheck
                             if(cube.Story.BeatIds(i).Count==0) throw new Exception("Unmapped circulation beat "+i);
                             count++;
                         }
-                    if(count!=10)throw new Exception("Unexpected route count "+count);
-                    Debug.Log("PASS 10 circulation stages");
+                    if(count!=samples/2)throw new Exception("Unexpected route count "+count);
+                    Debug.Log($"PASS {count} circulation stages");
                 }
-                if ((id=="hormone-insulin" && cue<=3)||(id=="care-cold" && (cue==0||cue==3))||(id=="hormone-vasopressin" && (cue==1||cue==3))||(id=="care-flu" && cue==2)||(id=="care-coronary" && cue==0)) {
+                if (id=="care-knee" || id=="hormone-vasopressin" || (id=="hormone-insulin" && cue<=3)||(id=="care-cold" && (cue==0||cue==3))||(id=="hormone-vasopressin" && (cue==1||cue==3))||(id=="care-flu" && cue==2)||(id=="care-coronary" && cue==0)) {
                     var cam=Camera.main; var perf=GameObject.Find("Perf HUD"); if(perf!=null) perf.SetActive(false);
                     var body=cube.BodyAnchor;
                     var pos=cam.transform.position; var rot=cam.transform.rotation;
@@ -221,7 +230,9 @@ public static class HormonePlayCheck
                     throw new Exception("Anatomical detail parented to menu");
                 int site=Get<int>("tissueTarget");
                 if(site!=0) {
-                    var attached=cube.Story.BeatIds(cube.Story.StepBeatIndex(cue));
+                    int anchor=(id=="hormone-insulin" && cue==2) ? 1 :
+                        (id=="hormone-vasopressin" && cue==4) ? 3 : cue;
+                    var attached=cube.Story.BeatIds(cube.Story.StepBeatIndex(anchor));
                     if(!attached.Contains(site))throw new Exception("Tissue attached to wrong site");
                 }
                 File.AppendAllText(path+"/models.csv",$"{ids[lesson].Id},{cue},{site},{motion.x},{motion.y},{motion.z},{motion.w}\n");

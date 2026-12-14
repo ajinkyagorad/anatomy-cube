@@ -16,12 +16,12 @@ L = 'Liver'
 C = 'Inferior parathyroid gland|Superior parathyroid gland'
 V = 'Hepatic portal vein'
 lessons = [
-('insulin','INSULIN','After a meal','stomach','NBK30',[
-('sense','Jejunum','After a meal, the small intestine absorbs glucose. Blood glucose rises.'),
-('send',B,'In the pancreas, beta cells sense the rise. Calcium enters the cells and triggers insulin release.'),
-('act',L,'The liver receives insulin through the portal blood. It stores more glucose as glycogen and releases less glucose.'),
-('act',M,'In thigh muscle, insulin moves glucose transporters to the cell surface. More glucose enters each fibre.'),
-('return',B,'As blood glucose falls toward its usual range, the beta cells release less insulin.')]),
+('insulin','INSULIN','After a meal','stomach','NBK279029',[
+('sense','Jejunum','After a meal, glucose enters the blood from the small intestine. It passes through the liver, then circulates to the pancreas.'),
+('send',B,'Inside an islet, a beta cell makes insulin. Ribosomes feed a chain into the rough endoplasmic reticulum. Proinsulin folds, then travels through the Golgi.'),
+('act',L,'In maturing granules, enzymes cut out C peptide. Calcium triggers release of stored insulin. Pancreatic veins carry it through the portal vein to the liver.'),
+('act',M,'Some insulin reaches the heart, lungs, and then muscle. Receptor signalling brings glucose transporters to the surface. Glucose enters the fibre.'),
+('return',B,'As glucose falls, beta cells release less insulin. Making new insulin takes longer than emptying granules that were already stored.')]),
 ('glucagon','GLUCAGON','Between meals','cycle','NBK30',[
 ('sense',B,'Between meals, falling blood glucose favours glucagon release from alpha cells in the pancreas.'),
 ('send',V,'Glucagon travels in portal blood. The liver is the first major organ it reaches.'),
@@ -40,12 +40,12 @@ lessons = [
 ('send',A,'That signal reaches the outer layer of the adrenal glands. This cortex makes and releases cortisol.'),
 ('act',L,'In the liver, cortisol supports the production of glucose. This response develops more slowly than the adrenaline surge.'),
 ('return',P+'|'+H,'Cortisol also feeds back to the pituitary and hypothalamus. Both reduce their drive to the adrenal cortex.')]),
-('vasopressin','VASOPRESSIN','Saving water','cycle','NBK526130',[
-('sense',H,'When blood becomes more concentrated, sensors in the brain signal neurons in the hypothalamus that make vasopressin.'),
-('send','Neurohypophysis','Their nerve endings in the posterior pituitary release vasopressin into the bloodstream.'),
-('act',K,'In kidney collecting ducts, vasopressin brings water channels called aquaporin two to the surface facing the urine.'),
-('act','~Renal pyramid','Water can now leave the ducts more easily, especially in the concentrated inner kidney. Less water is lost in urine.'),
-('return',H,'As blood concentration returns toward normal, the stimulus for vasopressin release weakens.')]),
+('vasopressin','VASOPRESSIN','Saving water','cycle','NBK279157',[
+('sense',H,'In the hypothalamus, a neuron makes a vasopressin precursor. The rough endoplasmic reticulum and Golgi process it and pack it into granules.'),
+('send','Neurohypophysis','Granules travel down the axon as the precursor is cut. When blood is concentrated, the posterior pituitary nerve endings release vasopressin into veins.'),
+('act',K,'Through the right heart, lungs and left heart, blood reaches the aorta. A renal artery leads to the kidney. Follow a collecting duct to one principal cell.'),
+('act','~Renal pyramid','Vasopressin binds a V two receptor on the blood side. Cyclic A M P activates protein kinase A. Vesicles add aquaporin two channels on the urine side.'),
+('return',H,'Water crosses into the cell, then leaves through other channels toward the blood. As blood concentration returns toward normal, the brain reduces release.')]),
 ('aldosterone','ALDOSTERONE','Restoring circulating volume','cycle','NBK470410',[
 ('sense',K,'A drop in blood supply to the kidneys can trigger specialised cells near their filters to release renin.'),
 ('send',L,'The liver supplies a circulating protein called angiotensinogen. In blood, renin cuts it to form angiotensin one.'),

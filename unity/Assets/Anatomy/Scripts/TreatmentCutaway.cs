@@ -10,14 +10,16 @@ namespace Anatomy
         // selected structures. There is deliberately no UI object or second scene.
         // A selected organ stays in anatomical space. Its microscopic section
         // occupies the existing grip-rotatable detail cube, never the organ wall.
+        EndocrineDetail endocrine;
+        bool molecularScene;
         int tissueTarget;
         string tissueCaption;
         int PrepareTissueDetail()
         {
-            tissueTarget=0;
+            tissueTarget=0; molecularScene=false;
             if (!FullDetailLesson || !StoryZoomed || m_Story.StepCount!=5) return 0;
             int k=Mathf.Clamp(m_Story.StepAt(m_Story.Clock),0,4);
-            var ids=m_Story.BeatIds(m_Story.StepBeatIndex(k));
+            var ids=m_Story.BeatIds(m_Story.StepBeatIndex(Mathf.Max(0,m_Story.SpatialStep(m_Story.Clock))));
             if(ids.Count==0)return 0;
             string id=m_Story.Current.Id;
             float clock=m_Story.Clock;
@@ -33,25 +35,25 @@ namespace Anatomy
                 case "care-depression": case "care-anxiety":
                     if(k<2||k>3)return 0;tissueCaption="Serotonin  /  reuptake";break;
                 case "hormone-insulin":
-                    if(k==0)tissueCaption="Intestinal absorption  /  glucose";
-                    else if(k==1||k==4)tissueCaption="Beta cell  /  insulin secretion";
-                    else if(k==2)tissueCaption="Liver  /  glycogen chain segment";
-                    else tissueCaption="Muscle  /  GLUT4 uptake";
-                    break;
                 case "hormone-vasopressin":
-                    if(k<2||k>3 || (k==2 && f<.28f))return 0;
-                    tissueCaption="Collecting duct  /  aquaporin-2";
-                    break;
+                    if (endocrine==null) endocrine=new EndocrineDetail();
+                    int budget=endocrine.Prepare(id=="hormone-insulin",k+f);
+                    if (budget==0) return 0;
+                    tissueTarget=ids[0]; molecularScene=true; tissueCaption=endocrine.Caption;
+                    return budget;
                 default:return 0;
             }
             tissueTarget=ids[0];
             if (m_TreatmentView==null) m_TreatmentView=new TreatmentCutaway();
-            return m_TreatmentView.Build(id,k,f,clock)+12;
+            return m_TreatmentView.Build(id,k,f,clock);
         }
 
         int DrawTissueDetail(Matrix4x4 body)
         {
             if(!m_Box2Drawn)return 0;
+            if(molecularScene)
+                return endocrine.Draw(Matrix4x4.TRS(m_ZoomTarget,m_ViewerSpin*BodyT.rotation*Quaternion.Euler(0,180,0),
+                    Vector3.one*RemoteEdge),gameObject.layer);
             var rp=new RenderParams(AnatomyCubeIcons.Material)
             {
                 shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off,
@@ -59,14 +61,6 @@ namespace Anatomy
             };
             var model=Matrix4x4.TRS(m_ZoomTarget,m_ViewerSpin*BodyT.rotation*Quaternion.Euler(0,180,0),
                 Vector3.one*(RemoteEdge/118f));
-            // Depth-tested inward faces make the section legible against bright skies.
-            var back=new RenderParams(m_TreatmentView.Backing)
-            {
-                shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off,
-                receiveShadows=false, layer=gameObject.layer
-            };
-            Graphics.RenderMesh(back,m_TreatmentView.Shell,0,
-                Matrix4x4.TRS(m_ZoomTarget,m_ViewerSpin*BodyT.rotation,Vector3.one*(RemoteEdge*.996f)));
             Graphics.RenderMesh(rp,m_TreatmentView.Mesh,0,model);
             return 1;
         }
@@ -87,8 +81,6 @@ namespace Anatomy
         string previous;
         float last=-1;
 
-        public readonly Mesh Shell=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-        public readonly Material Backing=new Material(AnatomyCubeIcons.Material){name="Section contrast"};
         internal TreatmentCutaway()
         {
             for (int i=0; i<circle.Length; ++i)
@@ -97,8 +89,6 @@ namespace Anatomy
                 circle[i]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
             }
             Mesh.MarkDynamic();
-            Backing.SetFloat("_IconCull",(float)UnityEngine.Rendering.CullMode.Front);
-            Backing.SetColor("_IconTint",new Color(.018f,.035f,.055f,1));
         }
 
         internal int Build(string id,int step,float fraction,float clock)
@@ -531,22 +521,6 @@ namespace Anatomy
                         float t=Mathf.Repeat(time*.14f+i*.333f,1);
                         Molecule(1,new Vector3((i-1)*25*(1-t*(1-drug)),Mathf.Lerp(-13,35-33*drug,t),-13),1.42f,Quaternion.Euler(14,32*t,i*25));
                     }
-                    break;
-                case "hormone-vasopressin": Transport(true,p,time); break;
-                case "hormone-insulin":
-                    if(p>=1&&p<2||p>=4){Secretion(p,time);break;}
-                    if(p>=3){Transport(false,p-3,time);break;}
-                    if(p>=2)
-                    {
-                        // Show a resolved five-residue segment of the polymer.
-                        // Free glucose is a precursor, not the direct glycosyl donor.
-                        float yaw=22*Mathf.Sin(time*.58f);
-                        Molecule(7,new Vector3(0,0,0),3.7f,Quaternion.Euler(12,yaw,9));
-                        break;
-                    }
-                    Membrane(-7,0,0);
-                    for(int j=-5;j<=5;j++)Rod(new Vector3(j*9,-3,0),new Vector3(j*9,13,1),3.7f,lining,8);
-                    for(int j=-1;j<=1;j++)Molecule(0,new Vector3(j*26,35-67*Mathf.Repeat(time*.16f+j*.333f,1),-10),1.85f,Quaternion.Euler(8,24,j*22));
                     break;
                 case "care-diabetes":
                     if(p<2){Transport(false,p-1,time);break;}
