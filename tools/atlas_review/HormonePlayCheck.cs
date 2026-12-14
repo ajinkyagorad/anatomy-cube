@@ -319,7 +319,7 @@ public static class HormonePlayCheck
                 cube.CellSeek(film.Segs[2].Start+1f);
                 frames=Time.frameCount+35;step=10;return;
             }else if(step==10 || step==11 || step==14){
-                if(Math.Abs(Get<double>("m_CellZoom")-.72)>.01)throw new Exception("Zoom was reset");
+                if(Math.Abs(Get<double>("m_CellZoom")-(step==14?1.0:.72))>.01)throw new Exception("Zoom was reset");
                 var cam=Camera.main;
                 var point=Get<Vector3>("m_CellBoxPos");
                 var rotation=Get<Quaternion>("m_CellBoxRot");
