@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="148" viewBox="0 0 1000 148" role="img" aria-labelledby="name">
+  <title id="name">Anatomy Cube — Human anatomy in mixed reality</title>
+  <rect width="1000" height="148" rx="18" fill="#2c1721"/>
+  <g stroke-linejoin="round" fill="none" stroke-width="3">
+    <path d="M37 48 82 23 127 48 82 74Z" fill="#aa4243" stroke="#ff8876"/>
+    <path d="M37 48 82 74 82 125 37 99Z" fill="#57232e" stroke="#ff8876"/>
+    <path d="M82 74 127 48 127 99 82 125Z" fill="#7d3139" stroke="#ff8876"/>
+    <path d="M22 84H51L61 68 72 99 85 48 99 84H142" stroke="#ffebdb" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="169" y="81" font-size="63" font-weight="700" letter-spacing="-2" fill="#fff5ef">Anatomy <tspan fill="#ff8876">Cube</tspan></text>
+    <text x="174" y="117" font-size="19" letter-spacing="3.1" fill="#ffd1bc">HUMAN ANATOMY IN MIXED REALITY</text>
+    <path d="M745 34V114" stroke="#97504f" stroke-width="2"/>
+    <text x="778" y="66" font-size="23" font-weight="700" fill="#ff9785">META QUEST</text>
+    <text x="779" y="101" font-size="22" fill="#fff5ef">3  /  3S</text>
+  </g>
+</svg>

@@ -31,7 +31,7 @@ The version checked on 12 December describes CC BY-SA 4.0 for material shared be
 | Retained `License.txt` | `196b66b56551a862e59872f7cdb70e6d9a6ad84e9105962fca8ec28c14e97520` |
 | [Live document text export](https://docs.google.com/document/d/1peWW_7IiVgTTAwcI_auv38YSJ6qGWRuTMxzzhkRpXIk/export?format=txt) at review | `f461410aaaa55bff70435154eb474eec0d39484aa84d9f8a533e7820296138e8` |
 
-The maintainer's FAQ says a reader app integrating the model must share both the modified model and the app code. Keeping this source private and sharing selected data does **not** establish compliance. The application of that interpretation to this retained revision and the scope of any code release are unresolved. Obtain clarification or legal review before relying on commercial clearance. Switching the visible body in a build that still contains Z-Anatomy leaves those assets in the package.
+[Z-Anatomy’s FAQ](https://docs.google.com/document/d/1peWW_7IiVgTTAwcI_auv38YSJ6qGWRuTMxzzhkRpXIk/edit?tab=t.0#heading=h.dxist1y53h8t) says an app integrating the model to display it must share the modified model and the app code. The [public source snapshots](../README.md) and [model changes](https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data/tree/main/delta) are available separately. Publication alone does not determine compliance. The application of the FAQ to the retained revision and the scope of ShareAlike for code remain unresolved. Obtain clarification or legal review before relying on commercial clearance. Switching the visible body in a build that still contains Z-Anatomy leaves those assets in the package.
 
 ## Checking the model freeze
 
@@ -64,4 +64,4 @@ Outstanding provenance checks include vestibulocochlear nerve trunks 3933 and 39
 
 The [Hugging Face data release](https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data/tree/36ff87c3939ac99fb6d774b652f5e995feb5b451) provides the changes, notices and reconstruction tools. The local Blender 5.2 proof matched geometry for 3,618 of 3,639 primary structures. The remaining 21 differed by one to four triangles. None of the eight primary chunks matched byte for byte. The HuBMAP replacement step matched exactly. Other detail tiers, shell, skin and imaging volumes remain outside that proof.
 
-The repository grants no new licence for first-party code. Keep existing third-party notices, including [LibTessDotNet](../unity/Assets/Anatomy/ThirdParty/LibTessDotNet/LICENSE.txt). Check the original terms for each additional model, recording, dataset and SDK before distribution.
+The [Anatomy Cube Source Licence](../LICENSE.md) covers original code only to the extent the rights holders can license it separately. Keep existing third-party notices, including [LibTessDotNet](../unity/Assets/Anatomy/ThirdParty/LibTessDotNet/LICENSE.txt). Check the original terms for each additional model, recording, dataset and SDK before distribution.
