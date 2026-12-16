@@ -1,6 +1,20 @@
 # Anatomy Cube
 
-**Interactive anatomy for Meta Quest 3 and 3S** · Unity 6000.5.5f1 · C# · OpenXR
+Anatomy Cube is an interactive anatomy viewer for Meta Quest 3 and 3S. This repository contains the application source. The signed APK, signing keys, credentials, Unity editor, third-party SDK binaries, generated scenes and large content assets are excluded.
+
+- [Store application source for 0.2.80](https://github.com/ajinkyagorad/anatomy-cube/tree/store-0.2.80/unity/Assets) includes the Unity runtime, editor and build code, shaders and Android integration from the retained store workspace.
+- [Development application source for 0.2.85](https://github.com/ajinkyagorad/anatomy-cube/tree/main/unity/Assets) includes the BodyParts3D comparison and additional lessons.
+- [Anatomy model changes on Hugging Face](https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data/tree/main/delta) include converted curves and replacement renal structures. The [dataset and reconstruction instructions](https://huggingface.co/datasets/triton7777/anatomy-cube-anatomy-data) identify the original sources and outstanding limitations. These files are a delta. A complete copy of the app data is required for a working Quest build.
+
+## Atlas credits
+
+Anatomy models: Z-Anatomy (Gauthier Kervyn and contributors), CC BY-SA 4.0, https://www.z-anatomy.com. BodyParts3D, The Database Center for Life Science, CC BY 4.0.
+
+Both versions use the human model by Kousaku Okubo and Gauthier Kervyn from the [7 August 2026 export](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/ee50ea9f12948538e88a5ec9828036d487a7449d/License.txt). That export retains the BodyParts3D CC BY-SA 2.1 Japan notice. The separate BodyParts3D option in 0.2.85 comes directly from DBCLS. BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
+
+See [Z-Anatomy’s licence and FAQ](https://docs.google.com/document/d/1peWW_7IiVgTTAwcI_auv38YSJ6qGWRuTMxzzhkRpXIk/edit?tab=t.0#heading=h.dxist1y53h8t), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), [DBCLS terms](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) and [full model credits](https://nebulytic.com/apps/anatomy-cube/terms#anatomy-licences). Third-party code and SDKs retain their own terms. Source availability alone does not establish a separate software licence or resolve the scope of ShareAlike.
+
+## Development version
 
 Explore a body, select an organ and follow a narrated process down to individual molecules. For example, choose **Hormones → Vasopressin**, step through the kidney response and open the aquaporin film to examine water transport. The organ view supplies the context. The cellular film has its own camera and playback controls.
 
@@ -8,7 +22,7 @@ Explore a body, select an organ and follow a narrated process down to individual
 
 ## What is in this repository?
 
-This private repository tracks the application source, shaders, package versions, selected content tools and tests. The full Unity workspace stores the scenes, project settings, 3D geometry, scans, diagrams, thumbnails, speech and delivery packages separately. A clean clone supports source review and the offline checks below. Running the experience requires a matching content workspace.
+This repository tracks the application source, shaders, package versions, selected content tools and tests. The full Unity workspace stores the scenes, project settings, 3D geometry, scans, diagrams, thumbnails, speech and delivery packages separately. A clean clone supports source review and the offline checks below. Running the experience requires a matching content workspace.
 
 | Experience | What to try | Scope |
 | --- | --- | --- |
@@ -50,6 +64,16 @@ It compares the film list in C# with the authored catalogue, checks hormone and 
 | Cellular films | [Catalogue](tools/film_catalogue.py) · [Body map](unity/Assets/Anatomy/Scripts/AnatomyCubeCellularMap.cs) · [Film player](unity/Assets/Anatomy/Scripts/AnatomyCubeCellularFilm.cs) |
 | Rendering and performance | [Shaders](unity/Assets/Anatomy/Shaders) · [Governor](unity/Assets/Anatomy/Scripts/AnatomyCubeGovernor.cs) · [Frame reporting](unity/Assets/Anatomy/Scripts/AnatomyCubeCellularFps.cs) |
 | Validation | [Editor checks](unity/Assets/Anatomy/Editor) · [Play Mode checks](tools/atlas_review) |
+
+## Adapting the viewer to a different human model
+
+The viewer reads preprocessed anatomical mesh banks and an index. A developer can adapt the converter for a different atlas. The app does not import arbitrary anatomical files at runtime.
+
+1. Choose a model with documented redistribution and modification rights. Record the source version, attribution, permitted uses and conversion steps. Free downloads can carry restrictions.
+2. Study [the direct DBCLS converter](tools/bodyparts_atlas.py) and [the mesh writer](tools/build_cube_chunks.py). Convert units, coordinate axes and surface normals, then generate a fresh part index, tissue classes, cutaway geometry and a lower-cost overview. Keep each atlas in its own ID space.
+3. For the existing independent viewer, use the converter’s primary mode and [isolated staging script](tools/stage_bodyparts_viewer.py) in a complete workspace. The independent DBCLS viewer supports anatomical exploration. The 77 guided scenes and the shared film map in the integrated build still depend on the original atlas to varying degrees.
+4. For a new atlas, add a separate input manifest and validation path. Keep the existing source pins intact. Check anatomical identity, left and right sides, magnification targets, motion pivots, and every embedded film mesh before enabling a lesson. See the [migration register](docs/BodyParts3D-migration.md).
+5. Obtain the Unity packages and SDKs under their own terms. Use your own app identity and signing credentials for any separate build.
 
 ## Run with the private content workspace
 
