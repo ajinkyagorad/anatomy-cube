@@ -197,48 +197,9 @@ public static class ServerBuild
     // One version line (owner, 15 Nov 2026: "no alpha / beta labels ... continue the store numbering"): the store has
     // 0.2.50 (code 20051); Cellular and surgery are added on top of it as 0.2.51, 0.2.52, ... The two test builds named
     // 0.3.0-alpha1 / -alpha2 (codes 20300, 20301) were never published; a headset holding one must uninstall it once.
-    const string CubeVersion = "0.2.85";
-    const int CubeCode = 20086;
+    const string CubeVersion = "0.2.80";
+    const int CubeCode = 20081;
     const string CubeLabel = "";         // never a label again; kept so the file name line below stays as it was
-
-    // A runtime view change is not a distribution switch. This private variant
-    // accepts only the independently generated primary bank and approved skies.
-    public static bool VerifyCubeAtlas()
-    {
-        string marker = Path.Combine(Application.dataPath, "Resources/BodyPartsOnly.txt");
-        string manifest = Path.GetFullPath(Path.Combine(Application.dataPath, "../bodyparts_viewer.sha256"));
-        var args = Environment.GetCommandLineArgs();
-        bool only = args.Contains("-cubeBodyPartsOnly");
-        if (!only && !File.Exists(marker) && !File.Exists(manifest))
-        {
-            CubeAtlasLock.Verify(Path.Combine(Application.streamingAssetsPath, "anatomy-cube"));
-            return false;
-        }
-        if (!only || !File.Exists(marker) || !File.Exists(manifest) ||
-            !args.Contains("-cubePrivateServer") || args.Contains("-cubeIncludedFilms"))
-            throw new InvalidDataException("BodyParts3D viewer requires an isolated stage, -cubeBodyPartsOnly and -cubePrivateServer, without films.");
-        if (CubeAtlasLock.Digest(manifest) != "b41de2c520c53775f03c10ce6f94e26abf76a9831b5d513e48889c96875aada2")
-            throw new InvalidDataException("Unknown BodyParts3D manifest");
-        var expected = File.ReadAllLines(manifest).ToDictionary(x => "anatomy-cube/" + x.Substring(66), x => x.Substring(0, 64));
-        if (CubeAtlasLock.Digest(marker) != expected["anatomy-cube/parts.tsv"])
-            throw new InvalidDataException("Incorrect BodyParts3D tissue table");
-        string root = Application.streamingAssetsPath;
-        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-        {
-            if (file.EndsWith(".meta", StringComparison.Ordinal)) continue;
-            string name = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (!expected.TryGetValue(name, out string hash) || CubeAtlasLock.Digest(file) != hash)
-                throw new InvalidDataException("Unapproved viewer input: " + name);
-            expected.Remove(name);
-        }
-        if (expected.Count != 0) throw new InvalidDataException("Missing viewer input: " + expected.Keys.First());
-        foreach (string folder in new[] { "Resources", "Anatomy/Resources" })
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(Application.dataPath, folder), "*", SearchOption.AllDirectories))
-                if (new[] { ".json", ".png", ".jpg" }.Contains(Path.GetExtension(file).ToLowerInvariant()))
-                    throw new InvalidDataException("Unreviewed viewer resource: " + Path.GetFileName(file));
-        Debug.Log("[ServerBuild] Verified isolated BodyParts3D viewer");
-        return true;
-    }
 
     /// <summary>
     /// Anatomy Cube build (AnatomyCube-v<CubeVersion>.apk, package ...zanatomyxr.cube; the
@@ -264,7 +225,6 @@ public static class ServerBuild
             EditorApplication.Exit(4);
             return;
         }
-        bool partsOnly = VerifyCubeAtlas();
         if (!Anatomy.EditorTools.AnatomySceneBuilder.BuildCube())
         {
             Debug.LogError("[ServerBuild] cube scene build failed.");
@@ -273,7 +233,7 @@ public static class ServerBuild
         }
         // CELLULAR begin (0.3.0): the size audit gates every build (DESIGN.md 0.6: any FAIL blocks a release)
         Anatomy.EditorTools.AnatomyCubeCellularGate.EnsureMaterials();
-        if (!partsOnly && !Anatomy.EditorTools.AnatomyCubeCellularGate.Check(out string cellAudit))
+        if (!Anatomy.EditorTools.AnatomyCubeCellularGate.Check(out string cellAudit))
         {
             Debug.LogError("[ServerBuild] REFUSING TO BUILD: the Cellular size audit failed.\n" + cellAudit);
             EditorApplication.Exit(8);
@@ -314,37 +274,13 @@ public static class ServerBuild
         bool devBuild = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cubeDevBuild") >= 0 || System.Environment.GetEnvironmentVariable("CUBE_DEV_BUILD") == "1";
         bool privateServer = devBuild || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cubePrivateServer") >= 0 || System.Environment.GetEnvironmentVariable("CUBE_PRIVATE_SERVER") == "1";
         bool metaStore = !privateServer;
-        // Both distributions include the complete library. Private installs must
-        // run from the APK alone. Meta provides required install-time files.
-        bool includedFilms = metaStore && !partsOnly;
-        bool embeddedFilms = privateServer && !partsOnly;
-        if (embeddedFilms || includedFilms)
-        {
-            string root = Path.Combine(Application.streamingAssetsPath, "anatomy-cube", "cellular");
-            bool split = File.Exists(Path.Combine(root, "apk-films.json"));
-            if (split != includedFilms)
-                throw new BuildFailedException(embeddedFilms
-                    ? "Private Quest builds require all films in the APK. Use tools/stage_quest_films.py."
-                    : "Stage the included Meta content files and starter manifest before a store build.");
-            if (!File.Exists(Path.Combine(root, "catalogue.json")))
-                throw new BuildFailedException("Missing cellular catalogue");
-            if (embeddedFilms)
-            {
-                foreach (var id in Anatomy.AnatomyCubeSection.CellListed)
-                    if (!File.Exists(Path.Combine(root, id, "film.json")))
-                        throw new BuildFailedException("Missing embedded film: " + id);
-                if (Directory.EnumerateFiles(root, "*.acm", SearchOption.AllDirectories).Any())
-                    throw new BuildFailedException("Unexpected external film archive in a standalone build");
-            }
-        }
+        bool includedFilms = metaStore && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cubeIncludedFilms") >= 0;
         var cubeDefines = new System.Collections.Generic.List<string>(oldDefines.Split(';'));
-        cubeDefines.RemoveAll(d => d == "" || d == "ANATOMY_CUBE_PLATFORM" || d == "ANATOMY_CUBE_DEV" || d == "ANATOMY_CUBE_META_STORE" || d == "ANATOMY_CUBE_INCLUDED_FILMS" || d == "ANATOMY_CUBE_EMBEDDED_FILMS");
+        cubeDefines.RemoveAll(d => d == "" || d == "ANATOMY_CUBE_PLATFORM" || d == "ANATOMY_CUBE_DEV" || d == "ANATOMY_CUBE_META_STORE" || d == "ANATOMY_CUBE_INCLUDED_FILMS");
         cubeDefines.Add("ANATOMY_CUBE_PLATFORM");
         if (devBuild) cubeDefines.Add("ANATOMY_CUBE_DEV");
         if (metaStore) cubeDefines.Add("ANATOMY_CUBE_META_STORE");
         if (includedFilms) cubeDefines.Add("ANATOMY_CUBE_INCLUDED_FILMS");
-        if (embeddedFilms) cubeDefines.Add("ANATOMY_CUBE_EMBEDDED_FILMS");
-        if (embeddedFilms) Debug.Log("[ServerBuild] Standalone APK: " + Anatomy.AnatomyCubeSection.CellListed.Length + " films");
         Debug.Log("[ServerBuild] Cube distribution: " + (metaStore ? "Meta store" : devBuild ? "private development" : "private server"));
 
         string oldName = PlayerSettings.productName, oldVer = PlayerSettings.bundleVersion;
@@ -359,7 +295,7 @@ public static class ServerBuild
         var ovr = OVRProjectConfig.CachedProjectConfig;
         var oldDevices = new System.Collections.Generic.List<OVRProjectConfig.DeviceType>(ovr.targetDeviceTypes);
         string oldKs = PlayerSettings.Android.keystoreName, oldAlias = PlayerSettings.Android.keyaliasName;
-        var apk = Path.Combine(OutputDir, $"AnatomyCube-v{CubeVersion}{CubeLabel}{(partsOnly ? "-bp3d" : devBuild ? "-dev" : includedFilms ? "-included" : metaStore ? "-store" : "")}.apk");   // CELLULAR: + label; a development build never takes the store APK's name
+        var apk = Path.Combine(OutputDir, $"AnatomyCube-v{CubeVersion}{CubeLabel}{(devBuild ? "-dev" : includedFilms ? "-included" : metaStore ? "-store" : "")}.apk");   // CELLULAR: + label; a development build never takes the store APK's name
         (bool enabled, bool suppress)? oldBoundary = null;
         try
         {
@@ -389,7 +325,6 @@ public static class ServerBuild
             // "APK screen orientation is not landscape". This editor bundles android-34, so 34 builds offline.
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            Anatomy.EditorTools.AnatomyGeneratorBuildGate.BuildingCubeOnly = true;
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { Anatomy.EditorTools.AnatomySceneBuilder.CubeScenePath },
@@ -409,7 +344,6 @@ public static class ServerBuild
         }
         finally
         {
-            Anatomy.EditorTools.AnatomyGeneratorBuildGate.BuildingCubeOnly = false;
             PlayerSettings.productName = oldName;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, oldId);
             PlayerSettings.bundleVersion = oldVer;

@@ -223,8 +223,7 @@ Shader "Anatomy/Cellular"
                 // builds read the per-draw uniform, which is empty for an instanced draw, and drew nothing).
                 float3 lv = mul(UNITY_MATRIX_M, float4(v.pos.xyz, 1)).xyz;            // level units
                 o.ws = mul(_CellM, float4(lv, 1)).xyz;
-                // The disc and many other instances are squeezed along one axis.
-                float3 ln = mul(v.nrm, (float3x3)UNITY_MATRIX_I_M);
+                float3 ln = mul((float3x3)UNITY_MATRIX_M, v.nrm);
                 o.nw = (half3)normalize(mul((float3x3)_CellM, ln) + 1e-9);
                 o.uvl = float4(v.uv, lv.xy);
                 o.col = (half4)v.col;

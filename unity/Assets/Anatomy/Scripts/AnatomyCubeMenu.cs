@@ -53,7 +53,7 @@ namespace Anatomy
             public int Page = -1;        // -1: on every page
             // Slider (the timeline): value 0..1, Set from a pointed fraction, tick marks (steps).
             public Func<float> Value; public Action<float> Set; public Func<List<float>> Marks;
-            public Renderer Fill, Knob; public readonly List<Renderer> MarkQuads = new List<Renderer>(); public readonly List<float> LastMarks = new List<float>();
+            public Renderer Fill, Knob; public readonly List<Renderer> MarkQuads = new List<Renderer>(); public int MarkCount = -1; public float Mark0 = -1f;
             // Sound: the speaker icon with waves (on) or slashed (muted).
             public GameObject IconOn, IconOff;
             public Color? Tint;          // a category tint for the chip (conditions)
@@ -261,7 +261,9 @@ namespace Anatomy
                     // Round 4 (owner: "the box is not a cube ... it looks like 2.5D, not really 3D"):
                     // the lens shapes are whole solids in front of the glass, at full depth, turning
                     // about their own middle while selected. Their own small mesh, so they can turn.
-                    var go = IconObject(icon, new Vector3(at.x, at.y, -0.0045f), isz, true);
+                    var go = IconObject(icon, Vector3.zero, isz, true);
+                    float r = 0f; foreach (var p in go.GetComponent<MeshFilter>().sharedMesh.vertices) r = Mathf.Max(r, p.magnitude);
+                    go.transform.localPosition = new Vector3(at.x, at.y, -0.0045f - r);   // clear of the glass at any angle
                     b.Spin = go.transform;
                 }
                 else
@@ -335,8 +337,7 @@ namespace Anatomy
         {
             var go = new GameObject("Icon " + name);
             go.transform.SetParent(transform, false); go.transform.localPosition = at;
-            go.AddComponent<MeshFilter>().sharedMesh = AnatomyCubeIcons.Single(name, size, PolyProvider, centred, out float radius);
-            if (centred) go.transform.localPosition = at - Vector3.forward * radius;
+            go.AddComponent<MeshFilter>().sharedMesh = AnatomyCubeIcons.Single(name, size, PolyProvider, centred);
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = AnatomyCubeIcons.Material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Tag(go);
@@ -545,13 +546,9 @@ namespace Anatomy
                         b.Knob.transform.localPosition = new Vector3(x0 + w * v, y0, -0.006f);
                         var marks = b.Marks != null ? b.Marks() : null;
                         int n = marks?.Count ?? 0;
-                        // Two lessons may have the same number of cues and different timings.
-                        bool changed = n != b.LastMarks.Count;
-                        for (int k = 0; !changed && k < n; k++) changed = b.LastMarks[k] != marks[k];
-                        if (changed)
+                        if (n != b.MarkCount || (n > 0 && marks[0] != b.Mark0))
                         {
-                            b.LastMarks.Clear();
-                            if (n > 0) b.LastMarks.AddRange(marks);
+                            b.MarkCount = n; b.Mark0 = n > 0 ? marks[0] : -1f;
                             int saved = AddPage; AddPage = b.Page;
                             while (b.MarkQuads.Count < n) b.MarkQuads.Add(Quad("Timeline step", Vector3.zero, new Vector2(0.0012f, b.Rect.height * 0.5f), new Color(1f, 1f, 1f, .55f)));
                             AddPage = saved;

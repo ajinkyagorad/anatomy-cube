@@ -85,9 +85,6 @@ namespace Anatomy
         {
             if (m_Scenarios.Count == 0) return;
             int i = m_StorySource != null ? m_Scenarios.IndexOf(m_StorySource) : m_LastStory;
-            if (TreatmentPlaying && m_Treatments.Count > 0) { PlayTreatment((m_TreatmentSlot + 1) % m_Treatments.Count); return; }
-            if (HormonePlaying) { PlayHormone((m_HormoneSelection + 1) % m_Hormones.Count); return; }
-            if ((m_Hormones.Count > 0 && i + 1 >= m_Hormones[0]) || (m_Treatments.Count > 0 && i + 1 >= m_Treatments[0])) { StartStory(0); return; }
             StartStory((i + 1 + m_Scenarios.Count) % m_Scenarios.Count);
         }
 
@@ -114,19 +111,13 @@ namespace Anatomy
 
         public float StoryFraction => m_StoryActive && m_Story.Current != null && m_Story.Current.Period > 0f ? m_Story.Clock / m_Story.Current.Period : 0f;
 
-        // A fresh narrated scenario has its own retimed cue boundaries.
-        // Keep their positions for the lifetime of that run.
-        AnatomyCubeStory.Scenario m_TickSource;
-        readonly List<float> m_Ticks = new List<float>();
+        /// <summary>Step tick marks for the timeline (fractions of the period).</summary>
         public List<float> StepMarks()
         {
-            var current = m_StoryActive ? m_Story.Current : null;
-            if (m_TickSource == current) return m_Ticks;
-            m_TickSource = current;
-            m_Ticks.Clear();
-            if (current != null && current.Period > 0)
-                for (int k = 0; k < m_Story.StepCount; k++) m_Ticks.Add(m_Story.StepStart(k) / current.Period);
-            return m_Ticks;
+            var l = new List<float>();
+            if (!m_StoryActive || m_Story.Current == null) return l;
+            for (int k = 0; k < m_Story.StepCount; k++) l.Add(m_Story.StepStart(k) / m_Story.Current.Period);
+            return l;
         }
 
         public string PlayerLine
@@ -302,7 +293,7 @@ namespace Anatomy
             if (!rebuild) { if (StoryPointers) UpdateCallouts(p, facing); else HideCallouts(); UpdateSteps(p, facing); UpdateStimuli(); return; }
             m_CaptionStep = k; m_CaptionNext = Time.unscaledTime + 0.2f; m_CaptionEnded = m_Story.Ended;
             string now = AnatomyLibrary.Ascii(string.Join(", ", m_Story.ActiveNames(5)), 160);
-            string cat = sc.Category == "treatments" ? "\n<size=55%>TREATMENTS - educational examples only</size>" : sc.Category == "condition" ? "\n<size=55%><color=#FFB37A>CONDITION - educational only, not medical advice</color></size>" : "";
+            string cat = sc.Category == "condition" ? "\n<size=55%><color=#FFB37A>CONDITION - educational only, not medical advice</color></size>" : "";
             string ai = sc.FromAi ? "\n<size=55%><color=#C9A6FF>AI-generated - may contain errors</color></size>" : "";
             string missing = m_Story.Missing.Count > 0 ? $"\n<size=52%><color=#FFC34D>not included in this app: {AnatomyLibrary.Ascii(string.Join(", ", m_Story.Missing), 160)}</color></size>" : "";
             string end = m_Story.Ended ? "\n<size=70%><color=#9FE8FF>END  -  REPLAY or NEXT on the panel</color></size>" : "";
@@ -481,18 +472,15 @@ namespace Anatomy
             {
                 var rect = m_StoryLabelAreas[i];
                 float left = rect.xMin - size.x / 2f - gap, right = rect.xMax + size.x / 2f + gap;
-                for (int j=0;j<4;j++)
-                {
-                    float d=(j+.75f)*size.y;
-                    Try(left,p.y+d); Try(right,p.y+d);
-                    Try(left,p.y-d); Try(right,p.y-d);
-                }
+                Try(left, p.y); Try(right, p.y);
+                Try(left, rect.yMin - size.y / 2f - gap); Try(right, rect.yMax + size.y / 2f + gap);
+                Try(p.x, rect.yMin - size.y / 2f - gap); Try(p.x, rect.yMax + size.y / 2f + gap);
             }
             if (float.IsPositiveInfinity(cost)) return false;
             var placed = new Rect(best - size / 2f, size);
             m_StoryLabelAreas[occupied] = placed;
             text.transform.SetPositionAndRotation(cam.ViewportToWorldPoint(new Vector3(best.x, best.y, p.z)), cam.transform.rotation);
-            endpoint = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(p.x, placed.xMin, placed.xMax), best.y, p.z));
+            endpoint = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(p.x, placed.xMin, placed.xMax), Mathf.Clamp(p.y, placed.yMin, placed.yMax), p.z));
             return true;
         }
 
@@ -527,22 +515,14 @@ namespace Anatomy
             foreach (int b in m_Story.Live)
             {
                 var bt = m_Story.Current.Beats[b];
-                if (bt.Circulation && (n>0 || m_Story.Clock>bt.Start+(bt.End-bt.Start)/1.12f)) continue;
                 if (string.IsNullOrEmpty(bt.Callout) || m_Story.BeatIds(b).Count == 0 || m_Story.Clock > bt.End || n >= 3) continue;
                 var t = m_Callouts[n];
-                Vector3 target = bt.Circulation ? BodyT.TransformPoint(m_Story.BoundsOf(m_Story.BeatIds(b)[0]).center)
-                    : StoryWorldBoxed(m_Story.BeatCentre(b));
+                Vector3 target = StoryWorldBoxed(m_Story.BeatCentre(b));
                 if (t.text != bt.Callout) t.text = bt.Callout;
                 if (!StoryPlaceName(cam, target, t, occupied + n, out var end)) continue;
                 t.gameObject.SetActive(true);
                 var lr = m_Leaders[n]; lr.enabled = true;
-                var gap=cam.transform.InverseTransformVector(end-target);
-                float d=Mathf.Min(Mathf.Abs(gap.y),Mathf.Abs(gap.x)*.85f);
-                var bend=target+cam.transform.TransformVector(new Vector3(Mathf.Sign(gap.x)*d,Mathf.Sign(gap.y)*d,0));
-                lr.positionCount=4;
-                lr.SetPosition(0,end);
-                lr.SetPosition(1,bend+cam.transform.up*(gap.y-Mathf.Sign(gap.y)*d));
-                lr.SetPosition(2,bend); lr.SetPosition(3,target);
+                lr.SetPosition(0, end); lr.SetPosition(1, target);
                 lr.startColor = new Color(1f, 1f, 1f, .85f); lr.endColor = new Color(1f, 1f, 1f, .3f);
                 n++;
             }
@@ -769,9 +749,9 @@ namespace Anatomy
             if (axis < 0) { var sz = bb.size; axis = sz.x >= sz.y && sz.x >= sz.z ? 0 : sz.y >= sz.z ? 1 : 2; }
             float hi = bb.max[axis], lo = bb.min[axis], target = Mathf.Lerp(hi, lo, Mathf.Clamp01(t)), slab = (hi - lo) * 0.04f + 0.002f;
             Vector3 sum = Vector3.zero; int n = 0;
-            for (int s = 0; s < StorySystemCount; s++)
+            for (int s = 0; s < m_Systems.Count; s++)
             {
-                var sd = StoryDetail(s); var bytes = sd.Bytes;
+                var sd = m_Systems[s]; var bytes = sd.Bytes;
                 for (int i = 0; i < sd.Chunks.Length; i++)
                 {
                     if (System.Array.IndexOf(sd.ChunkIds[i], (ushort)id) < 0) continue;
@@ -793,9 +773,9 @@ namespace Anatomy
         public float RegionFraction(int id, Vector4 region, float falloff)
         {
             int inside = 0, total = 0;
-            for (int s = 0; s < StorySystemCount; s++)
+            for (int s = 0; s < m_Systems.Count; s++)
             {
-                var sd = StoryDetail(s); var bytes = sd.Bytes;
+                var sd = m_Systems[s]; var bytes = sd.Bytes;
                 for (int i = 0; i < sd.Chunks.Length; i++)
                 {
                     if (System.Array.IndexOf(sd.ChunkIds[i], (ushort)id) < 0) continue;

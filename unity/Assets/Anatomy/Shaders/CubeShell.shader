@@ -52,7 +52,6 @@ Shader "Anatomy/CubeShell"
             Texture2D<float> _BoneOfId;
             Texture2D<float4> _BoneTex;
             float _MotionOn;
-            float4 _LessonKnee;
             float MotionBone(float id) { int i = (int)id; return _BoneOfId.Load(int3(i & 1023, i >> 10, 0)); }
             float3 MotionMove(float bone, float3 p, inout float3 n)
             {
@@ -88,16 +87,6 @@ Shader "Anatomy/CubeShell"
                 if (_SpotId > 0.5 && abs(id - _SpotId) < 0.5 && _StoryMode < 0.5) { o.cs = float4(-2, -2, -2, 1); return o; }
                 o.ws = mul(unity_ObjectToWorld, float4(v.pos.xyz, 1)).xyz;
                 float3 nb = v.nrm.xyz;
-                // Frozen primary atlas. All 27 foot bones ride the same hinge as the shin.
-                if (_StoryMode > .5 && _LessonKnee.w > 0 && ((id >= 94 && id <= 120) || id == 154 || id == 155))
-                {
-                    float3 b = mul(_BodyWorldToLocal, float4(o.ws,1)).xyz - _LessonKnee.xyz;
-                    float sn, cs;
-                    sincos(_LessonKnee.w, sn, cs);
-                    b.yz = float2(cs*b.y-sn*b.z, sn*b.y+cs*b.z);
-                    nb.yz = float2(cs*nb.y-sn*nb.z, sn*nb.y+cs*nb.z);
-                    o.ws = mul(_BodyLocalToWorld,float4(b+_LessonKnee.xyz,1)).xyz;
-                }
                 if (_MotionOn > 0.5 && _StoryMode < 0.5)
                 {
                     float bone = MotionBone(id);

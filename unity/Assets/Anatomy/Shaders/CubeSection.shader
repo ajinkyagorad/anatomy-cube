@@ -60,7 +60,6 @@ Shader "Anatomy/CubeSection"
             float4 _PolyN[8];          // xyz plane normal, w half extent along it
             float _Style, _Segment;
             float _SpotId, _SpotDim;   // spotlit structure id (0 = none), dimming of the rest
-            float4 _LessonMotion; // atrial squeeze, ventricular ejection, inspiration, enabled
             float _StoryMode, _StoryClock, _StoryDim, _SideMode;
             float _StorySeeThrough;    // 1: a sequence's resting structures are glass, so the active ones show through them
             float _StorySeeLevel;      // SEE INSIDE: 1 LIGHT, 2 DENSE, 3 HOLO (round 5)
@@ -87,7 +86,6 @@ Shader "Anatomy/CubeSection"
             // REMOTE: the CPU folds _ZoomMatrix into the draw; effects use the source position.
             float _StoryZoom;
             float4x4 _ZoomToSource, _ZoomMatrix;
-            float _SpecimenOpening;
             float4x4 _SubWorldToBox;   // BOX 2 / BOX 3: source world -> the region box's unit cube (oriented with the body), set per draw
             float _XrayThrough; float4 _StoryFocusWS;
             // Round 11 (owner: "objects too faint in the real room but fine in the night sky"): in passthrough a see-through
@@ -285,63 +283,7 @@ Shader "Anatomy/CubeSection"
                     b = MotionMove(bone, b, nb);
                     o.ws = mul(_BodyLocalToWorld, float4(b, 1)).xyz;
                 }
-                float2 part = story && _LessonMotion.w > 0.5 ? Story(o.id, 7).zw : float2(0, 0);
-                if (part.x > 0.5)
-                {
-                    // Illustrative deformations in body metres. The narration can pause or
-                    // jump mid-cycle. Use the same pose for all passes and both eyes.
-                    if (part.x < 2.5)
-                    {
-                        float squeeze = part.x < 1.5 ? 0.06 * _LessonMotion.x : 0.10 * _LessonMotion.y;
-                        b = lerp(b, Story(o.id, 1).xyz, squeeze);
-                    }
-                    // Role 3 is the AV leaflets: highlight the opening cue without ballooning them.
-                    else if (part.x > 3.5 && part.x < 4.5)
-                    {
-                        // One transformation across all five lobes. Maximum descent at the bases.
-                        float yScale = 1.0 + 0.015 * _LessonMotion.z / max(0.10, part.y - Story(o.id, 9).z);
-                        float3 stretch = float3(1.0 + 0.025 * _LessonMotion.z, yScale, 1.0 + 0.025 * _LessonMotion.z);
-                        float3 apex = float3(0, part.y, 0);
-                        b = apex + (b - apex) * stretch;
-                        nb /= stretch;
-                    }
-                    else if (part.x == 5) b.y -= 0.015 * _LessonMotion.z;
-                    else if (part.x == 6) b += float3(0.002, 0.004, 0.003) * _LessonMotion.z;
-                    // In-place changes use the same local coordinates as the
-                    // heartbeat and breathing lessons. Sizes are illustrative.
-                    else if (part.x == 7)
-                    {
-                        // Smooth-muscle relaxation restores the bronchus to
-                        // the original atlas calibre. Keep both ends attached.
-                        float3 centre = Story(o.id, 1).xyz;
-                        // Long axis fitted to this atlas right main bronchus.
-                        float3 axis = normalize(float3(.49,-.85,-.21));
-                        float3 d = b-centre;
-                        float z = dot(d,axis);
-                        float weight = 1-smoothstep(.003,.014,abs(z));
-                        b -= (d-axis*z) * (.32 * (1-_LessonMotion.x) * weight);
-                    }
-                    else if (part.x == 8) b += (b-Story(o.id,1).xyz)*.025*_LessonMotion.z;
-                    else if (part.x == 9) b += nb*.0015*(1-_LessonMotion.x);
-                    else if (part.x == 10) b.y -= .012*_LessonMotion.z;
-                    else if (part.x == 11)
-                    {
-                        float3 d = b-Story(o.id,1).xyz;
-                        float contraction = _LessonMotion.y*(.5-.5*cos(6.283185*_StoryClock*.68));
-                        b += d*float3(.025,-.03,.025)*contraction;
-                    }
-                    else if (part.x == 12 || part.x == 13)
-                        b = lerp(b,Story(o.id,1).xyz,.07*BeatCurve(frac(_LessonMotion.w)));
-                    else if (part.x == 14)
-                    {
-                        float3 pivot = Story(o.id,4).xyz;
-                        float angle = .16*_LessonMotion.x;
-                        b = pivot + Rot(b-pivot,float3(1,0,0),angle);
-                        nb = Rot(nb,float3(1,0,0),angle);
-                    }
-                    o.ws = mul(_BodyLocalToWorld, float4(b, 1)).xyz;
-                }
-                else if (story && Story(o.id, 0).a > 0.5 && round(Story(o.id, 5).x) == 14)
+                if (story && Story(o.id, 0).a > 0.5 && round(Story(o.id, 5).x) == 14)
                 {
                     // HINGE (round 4): the structure turns rigidly about a joint (R4 pivot, R6 axis, R1.w
                     // angle), out while the step runs and back over its tail - the forearm about the elbow.
@@ -392,7 +334,7 @@ Shader "Anatomy/CubeSection"
                 {
                 #if !defined(_FAST)
                     // SUB-CUBE (round 4): a second magnification of a tiny part keeps only its own box.
-                    if (_SubCube > 0.5) { float3 pb = abs(mul(_SubWorldToBox, float4(i.src, 1)).xyz); clip(0.5 - max(pb.x, max(pb.y, pb.z))); clip(length(pb.xy) - _SpecimenOpening); }
+                    if (_SubCube > 0.5) { float3 pb = abs(mul(_SubWorldToBox, float4(i.src, 1)).xyz); clip(0.5 - max(pb.x, max(pb.y, pb.z))); }
                 #endif
                     float4 r0 = Story(i.id, 0), r7 = Story(i.id, 7);
                     // X-RAY THROUGH (round 11, owner: "stops rendering occluders of the active parts"): a resting part in the cone
@@ -416,7 +358,6 @@ Shader "Anatomy/CubeSection"
                     // Round 10: context - a done step's parts keep a softer version of their own colour, the next step's glow faintly.
                     float ctx = r0.w > 0.5 ? 0 : Story(i.id, 9).y;
                     rest = lerp(rest, tint, saturate(ctx * 1.6));
-                    bool endocrine = false;
                     float I = 0; float3 C = r0.rgb; float3 Cs = r0.rgb; float env = 0;
                     if (r0.w > 0.5)
                     {
@@ -462,7 +403,6 @@ Shader "Anatomy/CubeSection"
                         else if (eff == 4)     // contract: shortens, and the colour runs relaxed -> tense
                         {
                             float t = rate > 0 ? 0.5 - 0.5 * cos(TAU * rate * trel) : sin(3.14159 * saturate(u));
-                            if (r7.z == 5 || r7.z == 6) t = _LessonMotion.z;
                             C = lerp(C * 0.75, float3(1.0, 0.22, 0.12), t);
                             I = 0.55 + 0.8 * t;   // (the 1.5 cm fibre stripes aliased: round 7)
                         }
@@ -484,15 +424,12 @@ Shader "Anatomy/CubeSection"
                         else if (eff == 7 || eff == 8)   // pulse / beat: the cardiac rhythm
                         {
                             float bc = BeatCurve(frac(trel * rate));
-                            if (r7.z == 1 || r7.z == 2) bc = r7.z == 1 ? _LessonMotion.x : _LessonMotion.y;
                             if (eff == 8) C = lerp(C * 0.7, C * 1.25 + 0.12, saturate(bc));
                             I = 0.4 + 0.9 * bc;
                         }
                         else if (eff == 9)     // inflate: fills and brightens, then empties
                         {
                             float f = 0.5 - 0.5 * cos(TAU * rate * trel);
-                            if (r7.z == 4) f = _LessonMotion.z;
-                            else if (r7.z == 2 || r7.z == 3) f = 1.0 - _LessonMotion.y;
                             C = lerp(C * 0.6, C + 0.25, f);
                             I = 0.45 + 0.7 * f;
                         }
@@ -509,21 +446,6 @@ Shader "Anatomy/CubeSection"
                             I = 1.0;
                         }
                         else if (eff == 14) I = 0.55;   // hinge: the moving bones lit gently
-                        else if (eff == 15)
-                        {
-                            // Surface recruitment follows the authored phase. These
-                            // are teaching cues, not measured concentrations.
-                            endocrine = true;
-                            float q = x/L;
-                            float r = length(i.bs - r1.xyz)/L;
-                            float travel = rate == 2 ? r : (rate == 3 ? 1-r : q);
-                            float front = abs(frac(travel - trel*.37 + .5)-.5);
-                            float wave = 1-smoothstep(.018,.12,front);
-                            float recruitment = smoothstep(q-.12,q+.12,saturate(u*1.35));
-                            if (rate == 4) recruitment = 1-recruitment;
-                            I = .48 + .16*recruitment + .25*wave;
-                            if (rate == 4) I *= 1-.48*smoothstep(.18,.95,u);
-                        }
                         else I = max(amp, 0.3); // glow, xray
                         float m = RegionMask(i.id, i.bs);
                         env *= m;
@@ -535,12 +457,10 @@ Shader "Anatomy/CubeSection"
                         // erasing identity"): a lit part keeps ~72 % of its own anatomical colour; the step's colour is a tint and
                         // an outline glow, so the eye's lens, iris and retina stay distinguishable when all three are lit.
                         Cs = C;
-                        if (_AnatReady > 0.5 && eff != 5) C = lerp(Anat(i.id).rgb * 1.08, C, r7.z > 0.5 ? 0.14 : 0.28);
+                        if (_AnatReady > 0.5 && eff != 5) C = lerp(Anat(i.id).rgb * 1.08, C, 0.28);
                     }
                     float3 col = Shade(lerp(rest, C, saturate(I)), nf, vdir, _Gloss, _Spec * 0.6);
-                    // Retain the shape of the moving wall and lung surfaces at peak emphasis.
-                    float emission = endocrine ? 0.075 : (r7.z > 0.5 ? 0.38 : 1.0);
-                    col += emission * (C * (0.34 * saturate(I) + 0.6 * max(I - 1, 0)) + Cs * (0.12 * saturate(I) + rim * rim * 1.1 * env));
+                    col += C * (0.34 * saturate(I) + 0.6 * max(I - 1, 0)) + Cs * (0.12 * saturate(I) + rim * rim * 1.1 * env);   // active parts emit (round 11: brighter again); the step colour rims them
                     col += r0.rgb * ctx * (0.18 + 0.5 * rim * rim);   // context parts: a faint rim of their step's colour
                     if (_SideMode > 0.5 && r7.x > 0.5)
                     {

@@ -191,43 +191,6 @@ namespace Anatomy
             }
         }
 
-        // A discocyte about the Z axis. Sample the Evans–Fung meridian at the
-        // centre, thick rim and equator, scaled to the film's 2.3 µm thickness.
-        public static void RedCell(B b, float diameter)
-        {
-            const int sectors = 16;
-            float radius = diameter * 0.5f;
-            int pole = b.Add(new Vector3(0, 0, 0.36f), Vector3.forward, Vector2.zero);
-            float[] rings = { 0.40f, 0.70f, 0.92f, 1f, 0.92f, 0.70f, 0.40f };
-            for (int i = 0; i < rings.Length; i++)
-            {
-                float r = rings[i], r2 = r * r;
-                float c = Mathf.Sqrt(1f - r2), sign = i <= 3 ? 1f : -1f;
-                float p = 0.81f + r2 * (7.83f - 4.39f * r2);
-                float z = 0.445f * c * p;
-                // Radial and axial normal components, multiplied by c to stay finite at the equator.
-                float nr = 0.445f * (r * p - 2f * r * c * c * (7.83f - 8.78f * r2));
-                int start = b.V.Count;
-                for (int j = 0; j < sectors; j++)
-                {
-                    float a = 2f * Mathf.PI * j / sectors;
-                    var radial = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0);
-                    var normal = (radial * nr + Vector3.forward * (sign * radius * c)).normalized;
-                    b.Add(radial * (radius * r) + Vector3.forward * (sign * z), normal, Vector2.zero);
-                    int next = (j + 1) % sectors;
-                    if (i == 0) b.Tri(pole, start + j, start + next);
-                    else
-                    {
-                        b.Tri(start - sectors + j, start + j, start + next);
-                        b.Tri(start - sectors + j, start + next, start - sectors + next);
-                    }
-                }
-            }
-            int last = b.V.Count - sectors;
-            int bottom = b.Add(new Vector3(0, 0, -0.36f), Vector3.back, Vector2.zero);
-            for (int j = 0; j < sectors; j++) b.Tri(last + j, bottom, last + (j + 1) % sectors);
-        }
-
         /// <summary>An ellipsoid (radii r) at c.</summary>
         public static void Sphere(B b, Vector3 c, Vector3 r, int seg, int rings)
         {

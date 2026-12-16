@@ -163,8 +163,7 @@ namespace Anatomy
             float H = CellHalf;
             for (int i = 0; i < m_CellCaptionBack.Length; i++)
             {
-                m_CellCaptionBack[i] = CellGlass(m_CellUi, "Film caption", Vector3.zero, new Vector2(.168f, .059f));
-                m_CellCaptionBack[i].GetComponent<HoloPanel>().GlassMaterial.SetFloat(HoloTheme.FillAlphaId, .94f);
+                m_CellCaptionBack[i] = CellGlass(m_CellUi, "Film caption", new Vector3((i - 1) * .204f, -H - .095f, -H - .020f), new Vector2(.198f, .061f));
                 m_CellCaptionBack[i].gameObject.SetActive(false);
             }
             // The level line over the box's front edge.
@@ -175,7 +174,7 @@ namespace Anatomy
             // Subtitles: a two-line strip fixed in the room under the front edge of the box, tilted 20 degrees toward the eyes. It
             // never follows the head.
             m_CellSubRoot = new GameObject("Cellular subtitles").transform; m_CellSubRoot.SetParent(m_CellUi, false);
-            m_CellSubRoot.localPosition = new Vector3(0, -H - 0.117f, -H - 0.02f); m_CellSubRoot.localRotation = Quaternion.Euler(20f, 0f, 0f);
+            m_CellSubRoot.localPosition = new Vector3(0, -H - 0.172f, -H - 0.02f); m_CellSubRoot.localRotation = Quaternion.Euler(20f, 0f, 0f);
             CellGlass(m_CellSubRoot, "subtitle strip", Vector3.zero, new Vector2(0.64f, 0.078f));
             m_CellSubText = CellText(m_CellSubRoot, new Vector3(0, 0, -0.002f), 0.0235f, TextAlignmentOptions.Center, new Vector2(0.62f, 0.074f));
             m_CellSubText.textWrappingMode = TextWrappingModes.NoWrap; m_CellSubText.enableAutoSizing = true; m_CellSubText.fontSizeMin = 12f; m_CellSubText.fontSizeMax = 23.5f;
@@ -183,7 +182,7 @@ namespace Anatomy
             m_CellScaleText = CellText(m_CellUi, new Vector3(-H + 0.06f, -H - 0.045f, -H), 0.016f, TextAlignmentOptions.Center, new Vector2(0.2f, 0.024f));
             // The observed micrograph: a panel left of the box, turned toward the viewer.
             m_CellObsRoot = new GameObject("Cellular micrograph").transform; m_CellObsRoot.SetParent(m_CellUi, false);
-            m_CellObsRoot.localPosition = new Vector3(-H - 0.53f, 0.02f, -H * 0.5f); m_CellObsRoot.localRotation = Quaternion.Euler(0f, -34f, 0f); m_CellObsRoot.localScale = Vector3.one * 1.15f;
+            m_CellObsRoot.localPosition = new Vector3(-H - 0.4f, 0.02f, -H * 0.5f); m_CellObsRoot.localRotation = Quaternion.Euler(0f, -34f, 0f); m_CellObsRoot.localScale = Vector3.one * 1.15f;
             CellGlass(m_CellObsRoot, "micrograph back", new Vector3(0, -0.012f, 0.001f), new Vector2(0.28f, 0.31f));
             m_CellObsQuad = CellQuad(m_CellObsRoot, "micrograph", new Vector3(0, 0.02f, 0), new Vector2(0.26f, 0.22f), Color.white);
             m_CellObsText = CellText(m_CellObsRoot, new Vector3(0, -0.128f, -0.001f), 0.0088f, TextAlignmentOptions.Center, new Vector2(0.265f, 0.06f));
@@ -198,7 +197,7 @@ namespace Anatomy
             // The textbook cycle: a labelled 2D reference at the side, never the 3D arrangement (DESIGN 0.2).
             m_CellCycleRoot = new GameObject("Cellular cycle counter").transform; m_CellCycleRoot.SetParent(m_CellUi, false);
             // to the RIGHT of the view, 0.32 m wide, whenever the molecular level is on screen (owner: match the 3D to the process)
-            m_CellCycleRoot.localPosition = new Vector3(H + 0.51f, 0.1f, -H * 0.5f); m_CellCycleRoot.localRotation = Quaternion.Euler(0f, 30f, 0f); m_CellCycleRoot.localScale = Vector3.one * 1.5f;   // 0.42 m wide: its labels were too small to tell the molecules apart
+            m_CellCycleRoot.localPosition = new Vector3(H + 0.31f, 0.1f, -H * 0.5f); m_CellCycleRoot.localRotation = Quaternion.Euler(0f, 30f, 0f); m_CellCycleRoot.localScale = Vector3.one * 1.5f;   // 0.42 m wide: its labels were too small to tell the molecules apart
             CellGlass(m_CellCycleRoot, "cycle back", new Vector3(0, -0.035f, 0.001f), new Vector2(0.28f, 0.3f));
             // The flow: how many reactions have run at each step (a bar per step, in the colour of its product), and the last
             // reaction written out.
@@ -225,7 +224,7 @@ namespace Anatomy
             }
             // The composition card: what this level is made of, as sourced bars (left of the box, under the micrograph).
             m_CellCompRoot = new GameObject("Cellular composition").transform; m_CellCompRoot.SetParent(m_CellUi, false);
-            m_CellCompRoot.localPosition = new Vector3(-H - 0.53f, -0.34f, -H * 0.5f); m_CellCompRoot.localRotation = Quaternion.Euler(0f, -34f, 0f); m_CellCompRoot.localScale = Vector3.one * 1.4f;   // (the left panel's text was too small)
+            m_CellCompRoot.localPosition = new Vector3(-H - 0.4f, -0.34f, -H * 0.5f); m_CellCompRoot.localRotation = Quaternion.Euler(0f, -34f, 0f); m_CellCompRoot.localScale = Vector3.one * 1.4f;   // (the left panel's text was too small)
             CellGlass(m_CellCompRoot, "composition back", new Vector3(0, 0, 0.001f), new Vector2(0.28f, 0.19f));
             m_CellCompTitle = CellText(m_CellCompRoot, new Vector3(-0.132f, 0.08f, -0.001f), 0.0092f, TextAlignmentOptions.Left, new Vector2(0.264f, 0.02f));
             for (int i = 0; i < 4; i++)
@@ -368,18 +367,6 @@ namespace Anatomy
             if (CellSubtitles && m_CellSeg >= 0)
             {
                 var seg = film.Segs[m_CellSeg];
-                if(m_CellSeg==0 && m_CellShortText!=null && CellTime>=m_CellShortOpening)
-                {
-                    seg.Text=m_CellShortText;
-                    seg.Speech=m_CellShortOpening;
-                    seg.SubtitlePageStarts=null;
-                }
-                if(m_CellScienceText!=null)
-                {
-                    seg.Text=m_CellScienceText;
-                    seg.Dur=m_CellSkipCountsAt-seg.Start;
-                    seg.SubtitlePageStarts=null;
-                }
                 var lines = CellWrap(CellSaid(seg.Text), 52);
                 int pair = CellSubtitlePair(seg, lines.Count, CellTime);
                 if (pair + m_CellSeg * 1000 != m_CellSubPair || m_CellSubKey == null)
@@ -552,7 +539,7 @@ namespace Anatomy
             bool showSide = side.Length > 0;
             if (m_CellSideRoot.gameObject.activeSelf != showSide) m_CellSideRoot.gameObject.SetActive(showSide);
             // A selected item's card stands at full size beside the cycle panel, so it can be read (owner, alpha1).
-            m_CellSideRoot.localPosition = new Vector3(H + (slabOn ? 0.97f : 0.56f), -0.02f, -H * (slabOn ? 1.1f : 0.5f));
+            m_CellSideRoot.localPosition = new Vector3(H + (slabOn ? 0.78f : 0.44f), -0.02f, -H * (slabOn ? 1.1f : 0.5f));
             m_CellSideRoot.localRotation = Quaternion.Euler(0f, slabOn ? 55f : 35f, 0f);
             CellCardFollow();
             if (CellModelShown)
@@ -833,45 +820,31 @@ namespace Anatomy
 
         /// <summary>Whatever the narration is about (up to three, by priority): its short text "in focus: ..." over it. The thing
         /// itself glows in its own shape (CellGlowTick); until 0.2.59 a bubble stood round it (owner, 24 Nov 2026: wrong).</summary>
-        // Put caption cards in the two side gutters. Project to the front plane
-        // from the box's fixed eye so head motion cannot shuffle the labels.
+        // A shared row between the scale and subtitles. The captions occupy fixed boxes outside the
+        // specimen in both eyes. Keep the centre available for the narration when other labels are present.
         readonly Transform[] m_CellCaptionBack = new Transform[3];
         int m_CellCaptionSlots;
         bool CellPlaceCaption(TextMeshPro label, string text, Vector3 target, Color colour, bool leader, bool primary)
         {
-            if (CellFilmEnded || string.IsNullOrEmpty(text) || m_CellCaptionSlots==7) return false;
+            if (CellFilmEnded || string.IsNullOrEmpty(text)) return false;
             Vector3 local = Quaternion.Inverse(m_CellBoxRot) * (target - m_CellBoxPos);
-            const float plane=-CellHalf-.022f;
-            Vector3 eyeLocal=new Vector3(0,.05f,-1);
-            Vector3 start=eyeLocal+(local-eyeLocal)*((plane+1f)/Mathf.Max(.12f,1f+local.z));
-            int slot=m_CellCaptionSlots==0?0:m_CellCaptionSlots==1?1:2;
-            float side=leader ? (start.x<0 ? -1 : 1) : -1;
-            float bestY=0, best=float.PositiveInfinity;
-            // Keep neighbouring labels separate even when their targets coincide.
-            for(int j=-4;j<=4;j++)
+            int ideal = local.x < -.075f ? 0 : local.x > .075f ? 2 : 1;
+            int slot = -1;
+            for (int step = 0; step < 3; step++)
             {
-                float y=j*.065f, dy=Mathf.Abs(y-start.y);
-                bool free=true;
-                for(int k=0;k<slot;k++)
-                {
-                    var q=m_CellCaptionBack[k].localPosition;
-                    if(q.x*side>0 && Mathf.Abs(y-q.y)<.064f) free=false;
-                }
-                if (!free) continue;
-                float score=Mathf.Abs(dy-.055f)+(dy<.025f?.1f:0f);
-                if(score<best){best=score;bestY=y;}
+                int candidate = step == 0 ? ideal : step == 1 ? (ideal == 0 ? 1 : 0) : (ideal == 2 ? 1 : 2);
+                if (candidate == 1 && !primary && m_CueActiveN > 0) continue;
+                if ((m_CellCaptionSlots & (1 << candidate)) == 0) { slot = candidate; break; }
             }
-            if(float.IsPositiveInfinity(best))return false;
-            var centre=new Vector3(side*(CellHalf+.119f),bestY,plane);
-            m_CellCaptionSlots|=1<<slot;
-            m_CellCaptionBack[slot].localPosition=centre+Vector3.forward*.002f;
-            Vector3 at=m_CellBoxPos+m_CellBoxRot*centre;
+            if (slot < 0) return false;
+            m_CellCaptionSlots |= 1 << slot;
+            Vector3 at = m_CellBoxPos + m_CellBoxRot * new Vector3((slot - 1) * .204f, -CellHalf - .095f, -CellHalf - .022f);
             label.transform.SetPositionAndRotation(at, m_CellBoxRot);
-            if (!label.enableAutoSizing || label.rectTransform.sizeDelta.x != 16.1f)
+            if (!label.enableAutoSizing || label.rectTransform.sizeDelta.x != 19.2f)
             {
                 label.transform.localScale = Vector3.one * .01f;
                 label.rectTransform.pivot = new Vector2(.5f, .5f);
-                label.rectTransform.sizeDelta = new Vector2(16.1f, 5.45f);
+                label.rectTransform.sizeDelta = new Vector2(19.2f, 5.7f);
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 9f; label.fontSizeMax = 15f;
                 label.alignment = TextAlignmentOptions.Center;
@@ -883,22 +856,8 @@ namespace Anatomy
             if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
             if (leader)
             {
-                Vector3 end=centre-Vector3.right*(side*.084f);
-                float rise=end.y-start.y;
-                float diag=Mathf.Min(Mathf.Abs(rise),Mathf.Max(0,side*(end.x-start.x)-.011f));
-                Vector3 bend=start+new Vector3(side*diag,Mathf.Sign(rise)*diag,0);
-                Vector3 eye=CellHead!=null?CellHead.position:m_CellBoxPos+m_CellBoxRot*eyeLocal;
-                void Stroke(Vector3 a,Vector3 b)
-                {
-                    if ((b-a).sqrMagnitude<1e-8f)return;
-                    a=m_CellBoxPos+m_CellBoxRot*a; b=m_CellBoxPos+m_CellBoxRot*b;
-                    m_CellUiLines.Seg(a,b,.0028f,new Color32(9,20,34,232),eye);
-                    m_CellUiLines.Seg(a,b,.00135f,(Color32)colour,eye);
-                }
-                Stroke(local,bend);
-                var elbow=new Vector3(bend.x,end.y,plane);
-                Stroke(bend,elbow);
-                Stroke(elbow,end);
+                Vector3 end = at + m_CellBoxRot * Vector3.up * .03f;
+                m_CellUiLines.Seg(target, end, .0014f, (Color32)colour, CellHead != null ? CellHead.position : at - m_CellBoxRot * Vector3.forward);
             }
             return true;
         }
@@ -960,7 +919,7 @@ namespace Anatomy
 
         void CellHideCallouts() { foreach (var t in m_CellCallouts) if (t != null) t.gameObject.SetActive(false); foreach (var t in m_CellFocusTexts) if (t != null) t.gameObject.SetActive(false); CellHideCues(); }
 
-        /// <summary>Link visible, intact label targets to the available captions beside the specimen.</summary>
+        /// <summary>Link visible, intact label targets to the available captions below the specimen.</summary>
         void CellDrawCallouts(Vector3 E, Vector3 r, Vector3 u, Vector3 f)
         {
             const float tan = .62f;
@@ -1807,12 +1766,9 @@ namespace Anatomy
             m_CellAddonTargetFilm = null;
             foreach (string id in ids) if (CellLocked(id)) { m_CellAddonTargetFilm = id; break; }
             bool bar = !IncludedFilmsBuild && m_CellAddonTargetFilm != null;
-            if (m_CellAddonFile != null)
-            {
-                m_CellAddonFile.Hidden = !bar;
-                if (m_CellAddonFile.Chip.gameObject.activeSelf != bar) m_CellAddonFile.Chip.gameObject.SetActive(bar);
-                if (m_CellAddonFile.Label != null && m_CellAddonFile.Label.gameObject.activeSelf != bar) m_CellAddonFile.Label.gameObject.SetActive(bar);
-            }
+            m_CellAddonFile.Hidden = !bar;
+            if (m_CellAddonFile.Chip.gameObject.activeSelf != bar) m_CellAddonFile.Chip.gameObject.SetActive(bar);
+            if (m_CellAddonFile.Label != null && m_CellAddonFile.Label.gameObject.activeSelf != bar) m_CellAddonFile.Label.gameObject.SetActive(bar);
             if (m_CellHeading != null && m_CellHeading.gameObject.activeSelf == bar) m_CellHeading.gameObject.SetActive(!bar);
             const bool addon = false;   // (the chooser line no longer makes room for a button at its left)
             float left = addon ? -0.064f : -(HandW - 0.03f) * 0.5f, right = more ? 0.09f : (addon ? 0.155f : (HandW - 0.03f) * 0.5f);
@@ -1876,21 +1832,17 @@ namespace Anatomy
             // single action as every add-on button (AddonInstallPressed). It is the old INSTALL ADD-ON button of the chooser row, made
             // a full-width bar at the top (m_CellAddonFile: the same object the module self-test presses).
             m_CellBarY = y - CellBarH * 0.5f + 0.004f;
-            if (IncludedFilmsBuild) m_CellHeading = m_HandMenu.Heading("CELLULAR", m_CellBarY, 0f, HandW - 0.03f);
-            if (!IncludedFilmsBuild)
-            {
-                float buttonWidth = (HandW - 0.036f) * 0.5f;
-                float offset = (buttonWidth + 0.006f) * 0.5f;
-                float getX = AddonStoreMode ? 0f : -offset;
-                float getWidth = AddonStoreMode ? HandW - 0.03f : buttonWidth;
-                m_CellHeading = m_HandMenu.Heading("CELLULAR", m_CellBarY, getX, getWidth);
-                m_CellAddonFile = m_HandMenu.Add(AddonInstallLabel, getX, m_CellBarY, getWidth, () => AddonGetFor(m_CellAddonTargetFilm),
-                    () => ModulePicking || IapBusy, () => AddonLabelFor(m_CellAddonTargetFilm), CellBarH, AnatomyCubeMenu.Kind.Action);
-                m_CellAddonFile.NoGhost = true;
-                m_CellAddonFile.Tint = new Color(.55f, .42f, .12f);
-                if (!AddonStoreMode) AddBrowseButton(m_HandMenu, offset, m_CellBarY, buttonWidth, CellBarH);
-                if (m_CellAddonFile.Label != null) m_CellAddonFile.Label.fontSizeMax = 11f;
-            }
+            float buttonWidth = (HandW - 0.036f) * 0.5f;
+            float offset = (buttonWidth + 0.006f) * 0.5f;
+            float getX = AddonStoreMode ? 0f : -offset;
+            float getWidth = AddonStoreMode ? HandW - 0.03f : buttonWidth;
+            m_CellHeading = m_HandMenu.Heading("CELLULAR", m_CellBarY, getX, getWidth);
+            m_CellAddonFile = m_HandMenu.Add(AddonInstallLabel, getX, m_CellBarY, getWidth, () => AddonGetFor(m_CellAddonTargetFilm),
+                () => ModulePicking || IapBusy, () => AddonLabelFor(m_CellAddonTargetFilm), CellBarH, AnatomyCubeMenu.Kind.Action);
+            m_CellAddonFile.NoGhost = true;
+            m_CellAddonFile.Tint = new Color(.55f, .42f, .12f);
+            if (!AddonStoreMode) AddBrowseButton(m_HandMenu, offset, m_CellBarY, buttonWidth, CellBarH);
+            if (m_CellAddonFile.Label != null) m_CellAddonFile.Label.fontSizeMax = 11f;
             y -= CellBarH + 0.002f;
             // The film chooser (0.2.55; see "the film chooser" above). Only finished, narrated films are listed (owner, 16 Nov); the
             // raw pathway library (Scripts/Mech) is kept in the app but has no button.
@@ -1959,7 +1911,7 @@ namespace Anatomy
               "SPEED: slide to any of the 7 speeds, 0.75x to 4x - narration and animation together. 1x is the second stop.");
             m_HandMenu.LiveLabel(() => "SPEED <b>" + CellRate.ToString("0.##") + "x</b>", 0.07f, y + 0.008f, 0.066f);
             T(m_HandMenu.Add("GUIDED", 0.14f, y, 0.05f, () => CellSetGuided(!CellGuided), () => CellGuided, null, 0.029f, Tg),
-              "GUIDED restores the film angle and resets hand zoom. Seek to zero for the full introduction. Off = EXPLORE: the angle is yours (turning by hand switches to it); the narration, its zoom and the subject in the middle play on in time.");
+              "GUIDED: the film's own camera angles frame each level. Off = EXPLORE: the angle is yours (turning by hand switches to it); the narration, its zoom and the subject in the middle play on in time.");
             y -= 0.03f;
             T(m_HandMenu.Add("PREVIOUS SECTION", -0.082f, y, 0.153f, () => Do(() => CellJumpSection(-1)), null, null, 0.029f), "Jump to the beginning of the previous film section.");
             T(m_HandMenu.Add("NEXT SECTION", 0.082f, y, 0.153f, () => Do(() => CellJumpSection(1)), null, null, 0.029f), "Jump to the beginning of the next film section.");
@@ -2039,7 +1991,7 @@ namespace Anatomy
         }
 
         /// <summary>Zoom by hand: a factor on the film's own distance (0.1 - 10x), so the narration's zoom, its level and its
-        /// time carry on underneath. Manual zoom persists through sentences and seeks until GUIDED is restored.</summary>
+        /// time carry on underneath; given back, eased, at the next sentence, skip or seek. Keeps GUIDED / EXPLORE as they are.</summary>
         public void CellZoom(float factor)
         {
             m_CellZoom = Math.Min(10.0, Math.Max(0.1, m_CellZoom * factor));

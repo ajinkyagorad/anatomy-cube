@@ -165,8 +165,7 @@ namespace Anatomy
             string[] viewTips = { "SKELETON: the whole skeleton around you; full detail inside the lens.", "ALL MESHES: the skeleton and glass skin around you, every tissue in the lens.", "LENS ONLY: nothing but the lens content." };
             string[] skinTips = { "No skin.", "Glass skin: see-through, rim-lit. Costs frame time.", "Solid skin: hides the inside except through the lens." };
             m_Menu.Heading("AROUND THE LENS", y + 0.004f, -0.09f, 0.14f, TMPro.TextAlignmentOptions.Left); y -= 0.03f;
-            for (int k = 0; k < 3; k++) { int v = k; T(m_Menu.Add(ViewNames[k], (k - 1.5f) * 0.080f, y, 0.077f, () => { StopStory(); SetView(v); }, () => View == v, null, 0.04f, K), viewTips[k]); }
-            T(m_Menu.Add("BP3D", 0.120f, y, 0.077f, ToggleParts, () => View == PartsView || m_PartsWanted, null, 0.04f, K), PartsTip);
+            for (int k = 0; k < 3; k++) { int v = k; T(m_Menu.Add(ViewNames[k], (k - 1) * 0.106f, y, 0.102f, () => { StopStory(); SetView(v); }, () => View == v, null, 0.04f, K, ViewIcons[k]), viewTips[k]); }
             y -= 0.045f;
             for (int k = 0; k < 3; k++) { int v = k; T(m_Menu.Add(SkinNames[k], (k - 1) * 0.106f, y, 0.102f, () => { m_StorySkinAuto = false; SetSkin(v); }, () => Skin == v, null, 0.04f, K, SkinIcons[k]), skinTips[k]); }
             y -= 0.045f;

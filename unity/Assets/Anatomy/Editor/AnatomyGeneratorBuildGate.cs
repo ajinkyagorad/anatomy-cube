@@ -10,15 +10,10 @@ namespace Anatomy.EditorTools
     public sealed class AnatomyGeneratorBuildGate : IPreprocessBuildWithReport
     {
         public int callbackOrder=>-100;
-        internal static bool BuildingCubeOnly { get; set; }
         [Serializable] sealed class Gate {public bool passed;public float fp16MinimumJacobian;public float[] meanDice,minimumTissueDice;}
         [Serializable] sealed class ManifestGate {public Gate generatorValidation;}
         public void OnPreprocessBuild(BuildReport report)
         {
-            // The Cube-only Android stage excludes the other viewer's development library.
-            // If any part of that library is staged, always require the complete validation.
-            if (BuildingCubeOnly && !Directory.Exists(Path.Combine(Application.streamingAssetsPath, "anatomy-development")))
-                return;
             var root=Path.Combine(Application.streamingAssetsPath,AnatomyDevelopmentData.Root);
             string text=File.ReadAllText(Path.Combine(root,"manifest.json"));
             var manifest=JsonUtility.FromJson<DevelopmentManifest>(text);

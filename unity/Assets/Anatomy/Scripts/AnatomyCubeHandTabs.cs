@@ -22,8 +22,6 @@ namespace Anatomy
         void SetHandPage(int p)
         {
             if (p == HandBody) p = HandLens;
-            if (TreatmentPlaying && p != HandTreatments && p != HandHelp) StopStory();
-            if (HormonePlaying && p != HandHormones && p != HandHelp) StopStory();
             // 0.2.63: on the main panel as on the wrist, leaving CELLULAR (for a tab other than ?) ends the film and the body map.
             // (On the wrist the per-frame rule in CellUpdateUi / CellMapFrame does it; the main panel stays up, so here it is the press.)
             if (HandHosted && p != HandCellular && p != HandHelp && m_HandMenu.CurrentPage == HandCellular) { if (CellularActive) StopCellular(); if (CellMapActive) CellMapClose(); }
@@ -39,36 +37,23 @@ namespace Anatomy
             T(m_HandMenu.Add("EXPLORE", -0.134f, y, 0.064f,   // CELLULAR: four tabs now (was -0.11, 0.094)
                  () => { EnterCube(); SetHandPage(HandLens); }, () => m_HandMenu.CurrentPage == HandLens, null, 0.028f, Tb),
               "EXPLORE: the lens (shape, style, colours, tissues) and the body (skeleton, skin, size, room).");
-            if (BodyPartsOnly)
-            {
-                m_HandMenu.Heading("BodyParts3D", y);
-                T(HelpGear(m_HandMenu.Add("?", 0.12f, y, 0.026f,
-                    () => SetHandPage(m_HandMenu.CurrentPage == HandHelp ? HandLens : HandHelp),
-                    () => m_HandMenu.CurrentPage == HandHelp, null, 0.026f, AnatomyCubeMenu.Kind.Round, "gear")),
-                    "Settings, controller labels and credits.");
-                return y - 0.03f;
-            }
-            T(m_HandMenu.Add("HOW IT WORKS", -0.059f, y, 0.082f,
-                () => SetHandPage(HandStories), () => m_HandMenu.CurrentPage == HandStories, null, 0.028f, Tb),
-                "Narrated body functions and senses.");
-            T(m_HandMenu.Add("DEVICES", 0.011f, y, 0.054f,
-                () => SetHandPage(HandSensors), () => m_HandMenu.CurrentPage == HandSensors, null, 0.028f, Tb),
-                "Sensors, imaging, implants and surgery.");
-            T(m_HandMenu.Add("CELLULAR", 0.072f, y, 0.064f,
-                () => { SetHandPage(HandCellular); CellMapOpen(); }, () => m_HandMenu.CurrentPage == HandCellular, null, 0.028f, Tb),
-                "Open the body map and follow a film down to molecules.");
+            T(m_HandMenu.Add("HOW IT WORKS", -0.059f, y, 0.082f,   // CELLULAR: was -0.0105, 0.099
+                 () => SetHandPage(HandStories), () => m_HandMenu.CurrentPage == HandStories, null, 0.028f, Tb),
+              "HOW IT WORKS: narrated sequences on the real anatomy - the heartbeat, a breath, bending the elbow ...");
+            // SENSORS (0.2.42): how the vital signals are measured - thermal breathing camera, ECG, PPG, EEG, ultrasound.
+            T(m_HandMenu.Add("DEVICES", 0.011f, y, 0.054f,   // CELLULAR: was 0.0735, 0.063
+                 () => SetHandPage(HandSensors), () => m_HandMenu.CurrentPage == HandSensors, null, 0.028f, Tb),
+              "DEVICES: SENSORS (thermal camera, ECG, pulse oximeter, EEG, ultrasound: how each signal is made) and IMPLANTS (hip, spine, tooth, pacemaker, heart pump, brain stimulator, brain-computer link, chip and magnet).");
+            m_HandMenu.Quad("Tab divider", new Vector3(-0.101f, y, -0.0062f), new Vector2(0.0016f, 0.026f), new Color(1f, 1f, 1f, 0.55f));   // cube | HOW IT WORKS
+            m_HandMenu.Quad("Tab divider 2", new Vector3(-0.017f, y, -0.0062f), new Vector2(0.0016f, 0.026f), new Color(1f, 1f, 1f, 0.35f));   // HOW IT WORKS | SENSORS
+            // CELLULAR begin (0.3.0): the fourth tab - true-scale zooms from the body to molecules (AnatomyCubeCellular)
+            T(m_HandMenu.Add("CELLULAR", 0.072f, y, 0.064f, () => { SetHandPage(HandCellular); CellMapOpen(); }, () => m_HandMenu.CurrentPage == HandCellular, null, 0.028f, Tb),
+              "CELLULAR: the body map - a glowing dot wherever a narrated film happens (point at one and pull the trigger); each film one true-scale zoom from the body to single molecules. The films by category are on this page too.");
+            m_HandMenu.Quad("Tab divider 3", new Vector3(0.039f, y, -0.0062f), new Vector2(0.0016f, 0.026f), new Color(1f, 1f, 1f, 0.35f));   // DEVICES | CELLULAR
+            // CELLULAR end
             // Round 10 (owner: "a question mark help button ... the tour ... settings and credits"), beside the close button.
             T(HelpGear(m_HandMenu.Add("?", 0.12f, y, 0.026f, () => SetHandPage(m_HandMenu.CurrentPage == HandHelp ? HandLens : HandHelp), () => m_HandMenu.CurrentPage == HandHelp, null, 0.026f, AnatomyCubeMenu.Kind.Round, "gear")),
               "HELP: take the tour again, controller labels, sound, settings, ADD-ONS (install the Cellular films), credits.");
-            // Keep the original tour targets and hit areas. The second row is shared
-            // by the wrist and the main panel, above the performance meter.
-            y -= 0.032f;
-            T(m_HandMenu.Add("HORMONES", -0.104f, y, 0.116f, OpenHormones,
-                () => m_HandMenu.CurrentPage == HandHormones, null, 0.028f, Tb, "pituitary"),
-                "Follow signals between glands and organs, then open a related cellular film.");
-            T(m_HandMenu.Add("TREATMENTS", 0.059f, y, 0.191f, OpenTreatments,
-                () => m_HandMenu.CurrentPage == HandTreatments, null, 0.028f, Tb, "condition"),
-                "Follow symptoms, care and medicine with animated 3D comparisons.");
             return y - 0.03f;
         }
 
@@ -77,12 +62,10 @@ namespace Anatomy
         {
             var K = AnatomyCubeMenu.Kind.Choice; var Tg = AnatomyCubeMenu.Kind.Toggle;
             m_HandMenu.AddPage = HandLens;
-            m_HandMenu.LiveLine(() => "BODY    /    " + ActiveAtlas, y + .002f, .0085f, .017f);
-            y -= .024f;
+            m_HandMenu.Heading("BODY", y + 0.002f); y -= 0.02f;
             string[] views = { "SKELETON", "SKELETON + SKIN", "LENS ONLY" };
             string[] viewTips = { "Around the lens: the skeleton.", "Around the lens: the skeleton and the glass skin, every tissue in the lens.", "Nothing but the lens." };
-            for (int k = 0; k < 3; k++) { int v = k; T(m_HandMenu.Add(views[k], (k - (BodyPartsOnly ? 1f : 1.5f)) * (BodyPartsOnly ? 0.106f : 0.080f), y, BodyPartsOnly ? 0.103f : 0.077f, () => { StopStory(); SetView(v); }, () => View == v, null, 0.029f, K), viewTips[k]); }
-            if (!BodyPartsOnly) T(m_HandMenu.Add("BP3D", 0.120f, y, 0.077f, ToggleParts, () => View == PartsView || m_PartsWanted, null, 0.029f, K), PartsTip);
+            for (int k = 0; k < 3; k++) { int v = k; T(m_HandMenu.Add(views[k], (k - 1) * 0.106f, y, 0.102f, () => { StopStory(); SetView(v); }, () => View == v, null, 0.029f, K, ViewIcons[k]), viewTips[k]); }
             y -= 0.033f;
             string[] skins = { "NO SKIN", "GLASS SKIN", "SOLID SKIN" };
             string[] skinTips = { "No skin.", "Glass skin: see-through, rim-lit. Costs frame time.", "Solid skin: hides the inside except through the lens." };
@@ -145,12 +128,12 @@ namespace Anatomy
             // Round 16 (owner: "label the app in a developmental mode, like early access ... with very small font").
             m_HandMenu.LiveLine(() => "<alpha=#99>EARLY ACCESS  -  in development, more to come", y, 0.0052f, 0.012f, AnatomyCubeMenu.CubeGlass.SubInk);
             y -= 0.014f;
-            if (!BodyPartsOnly) T(m_HandMenu.Add("TAKE THE TOUR", 0f, y, 0.31f, () => { HandOpen = false; StartTour(); }, null, null, 0.032f, AnatomyCubeMenu.Kind.Action, "hand"),
+            T(m_HandMenu.Add("TAKE THE TOUR", 0f, y, 0.31f, () => { HandOpen = false; StartTour(); }, null, null, 0.032f, AnatomyCubeMenu.Kind.Action, "hand"),
               "TAKE THE TOUR: the short narrated tour from the first start, with a guiding hand that shows what is where.");
-            if (!BodyPartsOnly) y -= 0.034f;
+            y -= 0.034f;
             // Round 14 (owner: "the reason it's a cube visualizer is the performance limits of the headset").
             var why = m_HandMenu.LiveLine(() => "<b>WHY A CUBE</b>  The headset draws about 300,000 triangles smoothly; the whole body in full detail is " +
-                (BodyPartsOnly ? "about 6.7 million" : "about 11 million") + ". So the full detail lives in the lens you carry - the bar under the tabs shows how much is in use.",
+                "about 11 million. So the full detail lives in the lens you carry - the bar under the tabs shows how much is in use.",
                 y, 0.0066f, 0.03f, AnatomyCubeMenu.CubeGlass.SubInk);
             why.textWrappingMode = TMPro.TextWrappingModes.Normal;
             y -= 0.036f;
@@ -177,7 +160,7 @@ namespace Anatomy
             y -= 0.04f;
             // 0.2.61 (owner on 0.2.60: "I don't know how to install the add-on ... it can be installed, say, from the settings"):
             // the ADD-ONS card - cover, what is in it, size, state, INSTALL ADD-ON (AnatomyCubeAddonCard).
-            if (!BodyPartsOnly && !IncludedFilmsBuild) y = BuildAddonCard(m_HandMenu, y);
+            if (!IncludedFilmsBuild) y = BuildAddonCard(m_HandMenu, y);
             T(m_HandMenu.Add("CREDITS + ABOUT", -0.0795f, y, 0.151f, () => { SetBigPanel(true); PlaceMenu(); m_AboutPage = 0; m_Menu.SetPage(AboutPage); HandOpen = false; }, null, null, 0.03f, AnatomyCubeMenu.Kind.Action, "info"),
               "Credits and licences, about, terms and privacy: opens on the big panel, in front of you.");
             T(m_HandMenu.Add("BACK", 0.0795f, y, 0.151f, () => SetHandPage(HandLens), null, null, 0.03f), "Back to the LENS tab.");
@@ -196,7 +179,7 @@ namespace Anatomy
             foreach (var sc0 in m_Scenarios)
             {
                 var sc = sc0; int k = m_Scenarios.IndexOf(sc);
-                if (sc.Category == "hormones" || sc.Category == "treatments" || sc.Category == "sensors" || sc.Category == "implants" || sc.Category == "imaging" || sc.Category == "surgery" /* SURGERY */) continue;   // they have their own tab (AnatomyCubeVitals)
+                if (sc.Category == "sensors" || sc.Category == "implants" || sc.Category == "imaging" || sc.Category == "surgery" /* SURGERY */) continue;   // they have their own tab (AnatomyCubeVitals)
                 if (sc.Category != cat)
                 {
                     if (col != 0) { y -= 0.031f; col = 0; }

@@ -27,7 +27,6 @@ namespace Anatomy
 
         public readonly List<Enzyme> Enzymes = new List<Enzyme>();
         public readonly List<Molecule> Mols = new List<Molecule>();
-        readonly int[] m_FreeByType = new int[9];
         readonly List<Product> m_Prod = new List<Product>();
         readonly List<Draw> m_ReactionSurfaces = new List<Draw>();
         public CellRng Rng;
@@ -147,13 +146,12 @@ namespace Anatomy
         public void SimStep(float dtFilm)
         {
             double realDt = dtFilm * (Microseconds ? 1e-6 : 1e-3);
-            float sigma = Microseconds ? (float)Math.Sqrt(2 * DiffusionNm2PerS * realDt) : 0f;
             foreach (var m in Mols)
             {
                 if (m.Bound > 0) { m.Bound -= dtFilm; if (m.Bound <= 0) Finish(m); continue; }
                 if (Microseconds)
                 {
-                    float s = sigma;
+                    float s = (float)Math.Sqrt(2 * DiffusionNm2PerS * realDt);
                     float dx = Rng.Gauss() * s, dy = Rng.Gauss() * s, dz = Rng.Gauss() * s;
                     m.P = new Vector3(Refl(m.P.x + dx, BX[0], BX[1]), Refl(m.P.y + dy, BY[0], BY[1]), Refl(m.P.z + dz, -GZ + 1, GZ - 1));
                 }
@@ -167,30 +165,20 @@ namespace Anatomy
                 }
             }
             if (!Microseconds)
-            {
-                // Count once after all releases. Reservations below are visible to later enzymes this tick.
-                Array.Clear(m_FreeByType, 0, m_FreeByType.Length);
-                foreach (var m in Mols) if (m.Bound <= 0) m_FreeByType[m.T]++;
                 foreach (var e in Enzymes)
                 {
                     if (e.Busy > 0) { e.Busy -= dtFilm; continue; }
-                    int st = Subs[e.Key], available = m_FreeByType[st];
-                    int n = e.Key == "cs" ? Mathf.Min(available, m_FreeByType[8]) : available;
+                    int st = Subs[e.Key]; int n = 0; foreach (var m in Mols) if (m.T == st && m.Bound <= 0) n++;
+                    if (e.Key == "cs") { int ac = 0; foreach (var m in Mols) if (m.T == 8 && m.Bound <= 0) ac++; n = Mathf.Min(n, ac); }
                     double rate = Enz[e.Key].kcat * (n / (n + 3.0)) * realDt;
                     if (n > 0 && Rng.Next() < rate)
                     {
-                        int pick = (int)(Rng.Next() * available), seen = 0; Molecule sub = null;
+                        int pick = (int)(Rng.Next() * n), seen = 0; Molecule sub = null;
                         if (Tracked != null && Tracked.T == st && Tracked.Bound <= 0 && Rng.Next() < 0.5) sub = Tracked;
                         else foreach (var m in Mols) if (m.T == st && m.Bound <= 0) { if (seen++ == pick) { sub = m; break; } sub = m; }
-                        if (sub != null)
-                        {
-                            StartReaction(e, sub);
-                            m_FreeByType[st]--;
-                            if (e.Key == "cs") m_FreeByType[8]--;
-                        }
+                        if (sub != null) StartReaction(e, sub);
                     }
                 }
-            }
             for (int i = m_Prod.Count - 1; i >= 0; i--)
             {
                 var q = m_Prod[i]; q.Life -= dtFilm;

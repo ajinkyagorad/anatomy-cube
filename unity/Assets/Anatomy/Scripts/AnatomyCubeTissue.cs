@@ -64,7 +64,6 @@ namespace Anatomy
         };
 
         public int TissueCats { get; private set; } = AllCats;
-        readonly int[] m_TissueCounts = new int[CatCount], m_PartsCounts = new int[CatCount];
         byte[] m_Cat;                         // category per structure id
         Texture2D m_AnatTex;
         readonly int[] m_SysCats = new int[8];   // categories present in each atlas system
@@ -124,9 +123,7 @@ namespace Anatomy
             EnterCube(); SetCats(TissueCats ^ (1 << (int)c));
             // Round 12 (owner: "the fat is empty ... it's not rendering anything"): the atlas has no fat layer at all - its
             // only fat is the two infrapatellar pads behind the kneecaps. Say so, rather than look broken.
-            if (CatOn(c) && CountCat(c) == 0 && m_IndexReady)
-                Notify(CatNames[(int)c] + " is unavailable in this atlas", false);
-            else if (!PartsActive && c == Cat.Fat && CatOn(Cat.Fat))
+            if (c == Cat.Fat && CatOn(Cat.Fat))
                 Notify("FAT PADS: this atlas has only the two knee fat pads (behind the kneecaps) - no fat under the skin or around the organs", false);
         }
         public void AllTissue() { EnterCube(); SetCats(AllCats | (TissueCats & (1 << (int)Cat.Skin))); }
@@ -134,7 +131,6 @@ namespace Anatomy
 
         void UploadCats()
         {
-            m_CentreName = ""; m_CentreClock = 0f;
             for (int c = 0; c < 32; c++) m_CatOnUpload[c] = c < CatCount && (TissueCats & (1 << c)) != 0 ? 1f : 0f;
             Shader.SetGlobalFloatArray("_CatOn", m_CatOnUpload);
         }
@@ -153,7 +149,7 @@ namespace Anatomy
                 case 0: return Any(n, "cartilage") ? Cat.Cartilage : Any(n, "tooth", "teeth", "incisor", "canine", "molar") ? Cat.Digest : Cat.Bone;
                 case 1: return Cat.Attach;
                 case 2:
-                    if (Any(n, "cartilage", "menisc", "disc", "nucleus pulposus", "annulus fibrosus", "anulus fibrosus", "labrum", "symphysis")) return Cat.Cartilage;
+                    if (Any(n, "cartilage", "menisc", "disc", "labrum", "symphysis")) return Cat.Cartilage;
                     if (Any(n, "fascia", "aponeuro")) return Cat.Fascia;
                     if (Any(n, "capsule", "bursa", "synovi", "sheath")) return Cat.Capsule;
                     return Cat.Ligament;
@@ -162,28 +158,21 @@ namespace Anatomy
                     if (Any(n, "tendon", "tendinous")) return Cat.Tendon;
                     return Cat.Muscle;
                 case 4:
-                    // A coronary leaflet is a valve component. An interventricular artery is a vessel.
-                    if (Any(n, "leaflet", "valve", "cusp")) return Cat.Heart;
-                    if (Any(n, "aortic sinus", "artery", "arteries")) return Cat.Artery;
+                    if (Any(n, "aortic sinus")) return Cat.Artery;
                     if (Any(n, "vein", "venous", "vena", "sinus", "venae")) return Cat.Vein;
                     if (Any(n, "heart", "ventric", "atri", "valve", "cusp", "papillary", "chordae", "myocard", "pericard", "auricle", "trabecul", "septum", "fossa ovalis", "crista terminalis")) return Cat.Heart;
                     return Cat.Artery;
                 case 5: return Cat.Lymph;
                 case 6:
-                    // Check neural structures before sense-organ terms. "ear" also occurs in forearm and trochlear.
-                    if (Any(n, "nucleus", "nuclei", "choroid plexus", "vestibulospinal tract")) return Cat.Cns;
-                    if (Any(n, "nerve", "chorda tympani")) return Cat.Nerve;
-                    if (Any(n, "eye", "bulb", "retina", "cornea", "lens", "iris", "sclera", "choroid", "ciliary", "vitreous", "cochle", "external ear", "middle ear", "inner ear", "tympan", "ossicl", "malleus",
+                    if (Any(n, "eye", "bulb", "retina", "cornea", "lens", "iris", "sclera", "choroid", "ciliary", "vitreous", "cochle", "ear", "tympan", "ossicl", "malleus",
                             "incus", "stapes", "labyrinth", "semicircular", "vestibul", "lacrimal", "conjunctiv", "eyelid", "palpebr", "tarsal plate", "macula", "auditory", "pinna")) return Cat.Sense;
                     if (Any(n, "nerve", "plexus", "ganglion", "ganglia", "ramus", "rami", "root", "branch", "cauda", "trunk", "nervus", "cutaneous")) return Cat.Nerve;
                     return Cat.Cns;
                 default:
                     if (Any(n, "heart", "ventric", "atrium", "pericard")) return Cat.Heart;
                     if (Any(n, "lung", "bronch", "trache", "laryn", "pleura", "nasal", "nose", "epiglott", "vocal", "alveol", "glottis", "concha")) return Cat.Resp;
-                    if (Any(n, "suprarenal gland", "adrenal gland")) return Cat.Glands;
-                    if (Any(n, "gallbladder", "gall bladder")) return Cat.Digest;
                     if (Any(n, "kidney", "renal", "ureter", "bladder", "urethr", "calyx", "calice", "nephr")) return Cat.Urinary;
-                    if (Any(n, "ejaculatory duct", "uter", "ovar", "vagin", "testi", "epididym", "prostat", "penis", "scrot", "seminal", "deferens", "fallop", "clitor", "labium", "labia", "mammary", "breast", "cervix", "corpus cavernosum", "spongiosum", "glans")) return Cat.Repro;
+                    if (Any(n, "uter", "ovar", "vagin", "testi", "epididym", "prostat", "penis", "scrot", "seminal", "deferens", "fallop", "clitor", "labium", "labia", "mammary", "breast", "cervix", "corpus cavernosum", "spongiosum", "glans")) return Cat.Repro;
                     if (Any(n, "thyroid", "adrenal", "suprarenal", "pituitar", "hypophys", "pineal", "salivary", "parotid", "submandibular gland", "sublingual gland")) return Cat.Glands;
                     if (Any(n, "fat", "adipose")) return Cat.Fat;
                     if (Any(n, "spleen", "thymus", "tonsil", "lymph")) return Cat.Lymph;
@@ -207,7 +196,7 @@ namespace Anatomy
                 case Cat.Attach: return new Color(0.95f, 0.8f, 0.45f);
                 case Cat.Artery: return n.Contains("pulmonary") ? new Color(0.25f, 0.38f, 0.9f) : new Color(0.86f, 0.1f, 0.12f);
                 case Cat.Vein: return n.Contains("pulmonary") ? new Color(0.86f, 0.1f, 0.12f) : new Color(0.22f, 0.35f, 0.88f);
-                case Cat.Heart: return Any(n, "valve", "leaflet", "cusp", "chordae") ? new Color(0.95f, 0.88f, 0.8f) : new Color(0.62f, 0.12f, 0.12f);
+                case Cat.Heart: return Any(n, "valve", "cusp", "chordae") ? new Color(0.95f, 0.88f, 0.8f) : new Color(0.62f, 0.12f, 0.12f);
                 case Cat.Lymph: return n.Contains("spleen") ? new Color(0.5f, 0.16f, 0.3f) : new Color(0.45f, 0.8f, 0.42f);
                 case Cat.Nerve: return new Color(1f, 0.85f, 0.3f);
                 case Cat.Cns: return Any(n, "white matter", "corpus callosum", "tract", "capsule", "lemnisc", "fascicul", "funicul", "column", "commissure", "peduncle")
@@ -231,10 +220,6 @@ namespace Anatomy
                     if (Any(n, "peritone", "omentum", "mesenter")) return new Color(0.96f, 0.88f, 0.7f);
                     return new Color(0.9f, 0.62f, 0.56f);
                 case Cat.Urinary:
-                    // Keep the cortex, pyramids and collecting system distinct on a cut face.
-                    if (Any(n, "calyx", "calice", "renal pelvis", "ureter")) return new Color(0.94f, 0.79f, 0.60f);
-                    if (Any(n, "renal pyramid", "renal papilla")) return new Color(0.78f, 0.38f, 0.31f);
-                    if (Any(n, "renal sinus")) return new Color(0.91f, 0.72f, 0.44f);
                     if (Any(n, "kidney", "renal")) return new Color(0.55f, 0.17f, 0.15f);
                     if (Any(n, "bladder")) return new Color(0.95f, 0.82f, 0.45f);
                     return new Color(0.93f, 0.78f, 0.62f);
@@ -257,13 +242,12 @@ namespace Anatomy
             Array.Clear(m_SysCats, 0, 8);
             var px = new Color32[width];
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
-            var counts = m_TissueCounts;
-            Array.Clear(counts, 0, counts.Length);
+            var counts = new int[CatCount];
             for (int id = 0; id < width; id++)
             {
-                if (!m_Names.TryGetValue(id, out var name) || system == null || id >= system.Length || system[id] >= 8) { m_Cat[id] = 255; px[id] = new Color32(200, 190, 180, 0); continue; }
+                if (!m_Names.TryGetValue(id, out var name) || system == null || id >= system.Length) { px[id] = new Color32(200, 190, 180, 0); continue; }
                 int s = system[id];
-                var c = BodyPartsOnly ? (Cat)m_PrimaryTissues[id] : Classify(name, s);
+                var c = Classify(name, s);
                 m_Cat[id] = (byte)c; counts[(int)c]++;
                 if (s < 8) m_SysCats[s] |= 1 << (int)c;
                 // A little lightness variation per structure, so neighbours of one kind stay apart.
@@ -271,18 +255,6 @@ namespace Anatomy
                 var col = AnatomicalColour(name, c) * v; col.a = 1f;
                 if (linear) col = col.linear;
                 px[id] = new Color32((byte)Mathf.Clamp(col.r * 255f, 0, 255), (byte)Mathf.Clamp(col.g * 255f, 0, 255), (byte)Mathf.Clamp(col.b * 255f, 0, 255), (byte)c);
-            }
-            // A whole spatial chunk can be skipped only if every one of its IDs is filtered out.
-            foreach (var sd in m_Systems)
-            {
-                if (sd.ChunkIds == null) continue;
-                for (int i = 0; i < sd.Chunks.Length; i++)
-                {
-                    int mask = 0;
-                    foreach (var id in sd.ChunkIds[i])
-                        mask |= m_Cat[id] < CatCount ? 1 << m_Cat[id] : 1 << (int)Cat.Other;
-                    sd.Chunks[i].Categories = mask;
-                }
             }
             // The skin model (one welded structure, build_skin.py) is not in the lens systems' index:
             // give its id the SKIN category and colour, so SKIN in the lens draws it.
@@ -294,7 +266,7 @@ namespace Anatomy
                 {
                     var sc = AnatomicalColour("skin", Cat.Skin); if (linear) sc = sc.linear;
                     px[sid] = new Color32((byte)(sc.r * 255f), (byte)(sc.g * 255f), (byte)(sc.b * 255f), (byte)Cat.Skin);
-                    m_Cat[sid] = (byte)Cat.Skin; counts[(int)Cat.Skin] = 1;
+                    m_Cat[sid] = (byte)Cat.Skin;
                 }
             }
             m_AnatTex = new Texture2D(width, 1, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Anatomy colours" };
@@ -307,7 +279,12 @@ namespace Anatomy
         }
 
         /// <summary>How many named structures are in a category (empty id slots are not counted).</summary>
-        public int CountCat(Cat c) => (PartsActive ? m_PartsCounts : m_TissueCounts)[(int)c];
+        public int CountCat(Cat c)
+        {
+            int n = 0;
+            if (m_Cat != null) for (int id = 0; id < m_Cat.Length; id++) if (m_Cat[id] == (byte)c && (c == Cat.Skin || m_Names.ContainsKey(id))) n++;
+            return n;
+        }
 
         // ---- the DETAIL page and presets ------------------------------------------------------
 
@@ -362,10 +339,10 @@ namespace Anatomy
                 {
                     var c = cats[k];
                     float x = (k % 4 - 1.5f) * 0.0805f;
-                    string unavailable = CatNames[(int)c] + " <alpha=#66>(none)";
                     var b = menu.Add(CatNames[(int)c], x, y, 0.079f, () => ToggleCat(c), () => CatOn(c),
-                        () => CountCat(c) > 0 ? CatNames[(int)c] : unavailable, 0.03f, AnatomyCubeMenu.Kind.Choice, KindIcon(c));
-                    b.Tip = CatTips[(int)c];
+                        () => CountCat(c) > 0 ? CatNames[(int)c] : CatNames[(int)c] + " <alpha=#66>(none)", 0.03f, AnatomyCubeMenu.Kind.Choice, KindIcon(c));
+                    b.Tip = CatTips[(int)c] + (c == Cat.Other ? " (Nothing in this atlas falls here at the moment.)"
+                          : c == Cat.Fat ? " (The atlas has only the two knee fat pads, behind the kneecaps: no fat layer under the skin or around the organs.)" : "");
                     if (k % 4 == 3 && k < cats.Length - 1) y -= 0.033f;
                 }
                 y -= 0.036f;

@@ -265,8 +265,8 @@ namespace Anatomy
             m_HandMenu.BakeIcons(HandLens);
             BuildHandDetail(top);
             BuildHandHelp(top);
-            if (!BodyPartsOnly) BuildHandCellular(top);   // CELLULAR (0.3.0): the Krebs film's page (AnatomyCubeCellularUi)
-            if (!BodyPartsOnly) BuildHandMech(top);   // CELLULAR-MECH: mechanism library page
+            BuildHandCellular(top);   // CELLULAR (0.3.0): the Krebs film's page (AnatomyCubeCellularUi)
+            BuildHandMech(top);   // CELLULAR-MECH: mechanism library page
             m_HandMenu.AddPage = HandStories; m_HandStoriesTop = top;
             m_HandMenu.AddPage = -1;
             // 0.2.63: on the main panel the same x closes the main panel (? HELP > BIG PANEL, or the wrist MENU, brings everything back).
@@ -275,7 +275,7 @@ namespace Anatomy
             m_HandMenu.BakeIcons(-1);
             m_HandMenu.SetPage(HandLens);
             RefreshRoomThumbs();   // 0.2.41: the room pictures from the start, not only after a tab press
-            if (!BodyPartsOnly) BuildHandStories();
+            BuildHandStories();
             m_HandMenu.gameObject.SetActive(false);
             // The wrist panel. Round 10 (owner, 1 Nov 2026: "that watch doesn't mean 12-hour clock ... something
             // holographic panel, flat ... very simple ... no diamond, yellow stuff ... it's not a game, it's an application"):

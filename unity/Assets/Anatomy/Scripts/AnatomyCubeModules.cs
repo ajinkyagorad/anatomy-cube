@@ -37,20 +37,7 @@ namespace Anatomy
     {
         /// <summary>This app's version code, for a module's minAppCode (the same number as ServerBuild.CubeCode, which the
         /// build refuses to differ).</summary>
-        public const int CubeAppCode = 20086;
-        public static bool EmbeddedFilmsBuild
-        {
-            get
-            {
-#if ANATOMY_CUBE_EMBEDDED_FILMS
-                return true;
-#elif UNITY_EDITOR
-                return HasArg("-cubeEmbeddedFilms");
-#else
-                return false;
-#endif
-            }
-        }
+        public const int CubeAppCode = 20081;
         public static bool IncludedFilmsBuild
         {
             get
@@ -58,7 +45,7 @@ namespace Anatomy
 #if ANATOMY_CUBE_INCLUDED_FILMS
                 return true;
 #else
-                return EmbeddedFilmsBuild;
+                return false;
 #endif
             }
         }
@@ -167,12 +154,6 @@ namespace Anatomy
         /// <summary>Reads cellular/apk-films.json once (the films physically in this APK, written by the build).</summary>
         IEnumerator CellReadApkFilms()
         {
-            if (EmbeddedFilmsBuild)
-            {
-                s_ApkFilms = null;
-                s_ApkFilmsRead = true;
-                yield break;
-            }
             while (s_ApkFilmsReading) yield return null;
             if (s_ApkFilmsRead) yield break;
             s_ApkFilmsReading = true;
@@ -224,17 +205,6 @@ namespace Anatomy
         /// <summary>At start (after the films' list is known): finds and mounts the module files on the headset.</summary>
         IEnumerator ModulesStart()
         {
-            // An upgrade may still have 0.2.81 content files on disk.
-            // Never scan or mount those over the signed, embedded library.
-            if (EmbeddedFilmsBuild)
-            {
-                s_ModuleFiles.Clear();
-                s_ModuleFilms.Clear();
-                s_ModulesMounted.Clear();
-                yield return CellReadApkFilms();
-                ModulesStartDone = true;
-                yield break;
-            }
             try { Directory.CreateDirectory(Path.Combine(Application.persistentDataPath, "AnatomyCubeModules")); }
             catch (Exception e) { Debug.LogWarning("[Modules] could not make the AnatomyCubeModules folder: " + e.Message); }
             yield return CellReadApkFilms();

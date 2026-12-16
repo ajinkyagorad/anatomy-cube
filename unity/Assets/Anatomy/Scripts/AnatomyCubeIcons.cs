@@ -312,43 +312,6 @@ namespace Anatomy
                     b.Sphere(new Vector3(0.15f, 0.05f, 0), new Vector3(0.22f, 0.3f, 0.3f), Organ);
                     b.Sphere(new Vector3(0.02f, -0.3f, 0.05f), new Vector3(0.18f, 0.1f, 0.15f), new Color(0.85f, 0.45f, 0.5f));
                     return true;
-                // Endocrine library pictograms baked into the one menu mesh.
-                case "pancreas":
-                    for (int j = 0; j < 5; j++)
-                        b.Sphere(new Vector3(-.31f + j * .15f, -.10f + j * .054f, 0),
-                            new Vector3(.15f,.19f - .03f * j,.10f), new Color(1f,.71f,.34f), 7, 4);
-                    return true;
-                case "pituitary":
-                    b.Cylinder(new Vector3(0,.35f,0), new Vector3(.04f,-.08f,0), .053f, Skin);
-                    b.Sphere(new Vector3(-.12f,-.15f,0), new Vector3(.24f,.2f,.15f), Organ);
-                    b.Sphere(new Vector3(.16f,-.14f,0), new Vector3(.15f,.18f,.12f), Skin);
-                    return true;
-                case "adrenals": case "kidneys":
-                    for(int sign = -1; sign <= 1; sign += 2)
-                    {
-                        float x = sign * .235f;
-                        b.Sphere(new Vector3(x,-.06f,0), new Vector3(.17f,.26f,.11f), Muscle, 8, 5);
-                        b.Cylinder(new Vector3(x,-.045f,.01f),new Vector3(sign*.105f,-.4f,0),.026f,Skin);
-                        if(name == "adrenals")
-                            b.Cylinder(new Vector3(x,.174f,-.055f),new Vector3(sign*.16f,.38f,0),.16f,Nerve,7,.035f);
-                    }
-                    return true;
-                case "thyroid": case "parathyroid":
-                    b.Box(new Vector3(0,-.045f,0),new Vector3(.33f,.125f,.09f), Organ);
-                    for(int side = -1; side <= 1; side += 2)
-                    {
-                        float x = side * .215f;
-                        b.Sphere(new Vector3(x,.025f,0), new Vector3(.155f,.34f,.13f), Organ,8,6);
-                        if(name == "parathyroid")
-                            for(int n=-1;n<=1;n+=2)
-                                b.Sphere(new Vector3(x,n*.17f,-.13f), Vector3.one*.075f,Nerve,7,4);
-                    }
-                    return true;
-                case "red-cells":
-                    b.Sphere(new Vector3(.12f,.135f,0),new Vector3(.31f,.21f,.09f), Artery);
-                    b.Sphere(new Vector3(-.115f,-.105f,-.12f),new Vector3(.316f,.234f,.09f), Muscle);
-                    b.Sphere(new Vector3(-.115f,-.105f,-.202f),new Vector3(.14f,.094f,.014f), new Color(.56f,.08f,.1f),8,4);
-                    return true;
                 case "stomach":
                     b.Sphere(new Vector3(0.05f, -0.05f, 0), new Vector3(0.34f, 0.25f, 0.18f), Organ);
                     b.Cylinder(new Vector3(-0.22f, 0.45f, 0), new Vector3(-0.2f, 0.12f, 0), 0.06f, Organ);
@@ -599,19 +562,9 @@ namespace Anatomy
 
         /// <summary>One icon as its own small mesh (for icons that switch, like the speaker).</summary>
         public static Mesh Single(string name, float size, Func<int, (Vector4[], Vector3[])> poly = null, bool centred = false)
-            => Single(name, size, poly, centred, out _);
-
-        public static Mesh Single(string name, float size, Func<int, (Vector4[], Vector3[])> poly, bool centred, out float radius)
         {
             var v = new List<Vector3>(); var c = new List<Color>(); var i = new List<int>();
-            radius = 0f;
             if (!Append(name, Vector3.zero, size, v, c, i, poly, centred)) return null;
-            // Keep rotating solids clear of the glass. The CPU vertex buffer is released on upload.
-            if (centred)
-            {
-                foreach (var point in v) radius = Mathf.Max(radius, point.sqrMagnitude);
-                radius = Mathf.Sqrt(radius);
-            }
             var m = new Mesh { name = "Icon " + name };
             m.SetVertices(v); m.SetColors(c); m.SetTriangles(i, 0); m.RecalculateBounds(); m.UploadMeshData(true);
             return m;
